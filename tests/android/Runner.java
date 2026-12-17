@@ -77,6 +77,10 @@ public class Runner extends Instrumentation {
 
   void gesture(boolean cancel) {
     int[][] points = {{430, 1180}, {606, 1070}, {571, 1296}, {184, 1070}, {184, 1070}};
+    sendPath(points, cancel);
+  }
+
+  void sendPath(int[][] points, boolean cancel) {
     long start = SystemClock.uptimeMillis();
     for (int i = 0; i < points.length; i++) {
       int action =
@@ -97,6 +101,86 @@ public class Runner extends Instrumentation {
 
   private void type(String word) {
     for (int i = 0; i < word.length(); i++) click(String.valueOf(word.charAt(i)));
+  }
+
+  private void testLearning() {
+    reset(TYPE_CLASS_TEXT);
+    click("Typing settings");
+    if (find("Learn corrections") == null || find("Learn corrections").isChecked())
+      throw new AssertionError("Use a fresh emulator with learning off");
+    click("Learn corrections");
+    click("Done");
+    SystemClock.sleep(900);
+    for (int i = 0; i < 2; i++) {
+      reset(TYPE_CLASS_TEXT);
+      type("teh");
+      click("Space");
+      expect("Two signals required", "the ");
+      click("Delete");
+      expect("Undo vote", "teh");
+    }
+    reset(TYPE_CLASS_TEXT);
+    type("teh");
+    click("Space");
+    expect("Learn original spelling", "teh ");
+    runOnMainSync(
+        () ->
+            fields.field.setImeOptions(
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING));
+    for (int i = 0; i < 2; i++) {
+      reset(TYPE_CLASS_TEXT);
+      type("teh");
+      click("Space");
+      expect("Skip personalized lookup", "the ");
+      type("adn");
+      click("Space");
+      click("Delete");
+      expect("Private undo", "the adn");
+    }
+    runOnMainSync(() -> fields.field.setImeOptions(0));
+    reset(TYPE_CLASS_TEXT);
+    type("adn");
+    click("Space");
+    expect("No private learning", "and ");
+    for (int i = 0; i < 2; i++) {
+      reset(TYPE_CLASS_TEXT);
+      type("keyboars");
+      click("keyboard");
+      expect("Explicit choice", "keyboard ");
+    }
+    reset(TYPE_CLASS_TEXT);
+    type("keyboars");
+    click("Space");
+    expect("Learn repeated choice", "keyboard ");
+    click("Typing settings");
+    click("Learn corrections");
+    click("Done");
+    reset(TYPE_CLASS_TEXT);
+    type("teh");
+    click("Space");
+    expect("Paused", "the ");
+    click("Typing settings");
+    click("Learn corrections");
+    click("Done");
+    reset(TYPE_CLASS_TEXT);
+    type("teh");
+    click("Space");
+    expect("Resume", "teh ");
+    click("Typing settings");
+    click("Clear learned choices");
+    click("Tap again to clear");
+    click("Done");
+    reset(TYPE_CLASS_TEXT);
+    type("teh");
+    click("Space");
+    expect("Forget original", "the ");
+    reset(TYPE_CLASS_TEXT);
+    type("keyboars");
+    click("Space");
+    expect("Forget choice", "keyboars ");
+    click("Typing settings");
+    click("Learn corrections");
+    click("Done");
   }
 
   public void onStart() {
@@ -157,6 +241,30 @@ public class Runner extends Instrumentation {
       expect("Swipe", "home ");
       click(".");
       expect("Swipe punctuation", "home.");
+      reset(TYPE_CLASS_TEXT);
+      // Cut both corners on the way from H to O to M to E.
+      sendPath(
+          new int[][] {
+            {413, 1195},
+            {523, 1118},
+            {582, 1091},
+            {602, 1112},
+            {581, 1245},
+            {548, 1278},
+            {450, 1223},
+            {203, 1088},
+            {199, 1080}
+          },
+          false);
+      expect("Rounded swipe", "home ");
+      reset(TYPE_CLASS_TEXT);
+      type("eybaord");
+      click("Space");
+      type("eachother");
+      click("Space");
+      expect("Two errors and joined words", "keyboard each other ");
+      click("Delete");
+      expect("Undo split", "keyboard eachother");
       for (int variation :
           new int[] {
             TYPE_TEXT_VARIATION_PASSWORD,
@@ -184,6 +292,8 @@ public class Runner extends Instrumentation {
       click(".");
       click("2");
       expect("Decimal", "1.2");
+      reset(TYPE_CLASS_TEXT);
+      testLearning();
       reset(TYPE_CLASS_TEXT);
       String[] names = {
         "Frutiger Aero",

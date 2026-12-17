@@ -59,6 +59,10 @@ public class EngineTest {
     check(engine.choices("theyre").get(1).equals("they're"), "Contraction suggestion");
     check(engine.choices("teh").get(1).equals("the"), "Correction placement");
     check(engine.choices("keybo").contains("keyboard"), "Completion");
+    check(engine.correct("i").equals("I"), "Pronoun");
+    check(engine.correct("eachother").equals("each other"), "Joined words");
+    check(engine.correct("tomorrwo").equals("tomorrow"), "Final swap");
+    check(engine.correct("eybaord").equals("keyboard"), "Missing first key and swap");
     check(engine.swipe(new float[] {0, 0}).isEmpty(), "Incomplete gesture");
     check(engine.swipe(Engine.path("to")).contains("too"), "Repeated-letter alternative");
     float[] p = Engine.path("to");

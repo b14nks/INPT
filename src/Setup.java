@@ -69,10 +69,13 @@ public class Setup extends Activity {
     LinearLayout box = new LinearLayout(c);
     box.setOrientation(LinearLayout.VERTICAL);
     String[] names = {
-      c.getString(R.string.swipe), c.getString(R.string.correct), c.getString(R.string.buzz)
+      c.getString(R.string.swipe),
+      c.getString(R.string.correct),
+      c.getString(R.string.learning),
+      c.getString(R.string.buzz)
     };
-    String[] ids = {"swipe", "correct", "buzz"};
-    for (int i = 0; i < 3; i++) {
+    String[] ids = {"swipe", "correct", CorrectionMemory.ENABLED, "buzz"};
+    for (int i = 0; i < ids.length; i++) {
       String id = ids[i];
       Switch s = new Switch(c);
       s.setText(names[i]);
@@ -84,8 +87,12 @@ public class Setup extends Activity {
               new int[][] {{android.R.attr.state_checked}, {}},
               new int[] {accent(c), Look.current(c).muted}));
       s.setTrackTintList(android.content.res.ColorStateList.valueOf(Look.current(c).line));
-      s.setChecked(p.getBoolean(id, i != 2));
-      s.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean(id, on).apply());
+      s.setChecked(p.getBoolean(id, i < 2));
+      s.setOnCheckedChangeListener(
+          (v, on) -> {
+            p.edit().putBoolean(id, on).apply();
+            if (on && CorrectionMemory.ENABLED.equals(id)) CorrectionMemory.prepare(c);
+          });
       box.addView(s, -1, dp(c, 48));
     }
     TextView h = label(c, c.getString(R.string.height, p.getInt("height", 56)), 15);
@@ -109,6 +116,32 @@ public class Setup extends Activity {
     bar.setThumbTintList(android.content.res.ColorStateList.valueOf(accent(c)));
     bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent(c)));
     box.addView(bar, -1, dp(c, 42));
+    TextView info = label(c, c.getString(R.string.learn_info), 14);
+    info.setPadding(0, dp(c, 10), 0, dp(c, 8));
+    box.addView(info, -1, -2);
+    Button clear = new Button(c);
+    clear.setText(R.string.clear_learning);
+    clear.setAllCaps(false);
+    clear.setTextColor(accent(c));
+    clear.setBackground(rounded(Look.current(c).panel, dp(c, Look.current(c).radius)));
+    Runnable cancel =
+        () -> {
+          clear.setTag(null);
+          clear.setText(R.string.clear_learning);
+        };
+    clear.setOnClickListener(
+        v -> {
+          clear.removeCallbacks(cancel);
+          if (clear.getTag() == null) {
+            clear.setTag(Boolean.TRUE);
+            clear.setText(R.string.confirm_clear);
+            clear.postDelayed(cancel, 3500);
+          } else {
+            CorrectionMemory.clear(c);
+            cancel.run();
+          }
+        });
+    box.addView(clear, -1, dp(c, 48));
     return box;
   }
 

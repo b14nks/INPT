@@ -20,6 +20,22 @@ public class Keyboard extends InputMethodService {
   SharedPreferences prefs;
   final Capitalization caps = new Capitalization();
   boolean assist, symbols, extra, oversized;
+  private boolean privateEditor = true;
+
+  private boolean learning() {
+    return assist
+        && !privateEditor
+        && engine != null
+        && prefs.getBoolean(CorrectionMemory.ENABLED, false)
+        && prefs.getBoolean("correct", true);
+  }
+
+  private boolean learnable(String word) {
+    return learning()
+        && word.length() >= 2
+        && word.substring(1).equals(word.substring(1).toLowerCase(Locale.US));
+  }
+
   private boolean destroyed;
   private static final int VIBRATION_MS = 12;
   String typed = "", original = "", replacement = "", swiped = "";
@@ -66,6 +82,7 @@ public class Keyboard extends InputMethodService {
   private void endSession() {
     clear();
     assist = false;
+    privateEditor = true;
     caps.reset(false);
     if (board != null) {
       board.stop();
@@ -100,6 +117,9 @@ public class Keyboard extends InputMethodService {
                 || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT
                 || variation == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT);
     clear();
+    privateEditor = (e.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
+    if (assist && !privateEditor && prefs.getBoolean(CorrectionMemory.ENABLED, false))
+      CorrectionMemory.prepare(this);
     extra = false;
     symbols = numbers;
     InputConnection ic = getCurrentInputConnection();
@@ -108,6 +128,21 @@ public class Keyboard extends InputMethodService {
       board.settings = false;
       board.build();
       refresh();
+    }
+  }
+
+  // The first layout after changing navigation mode can still use the previous bar height.
+  @Override
+  public void onWindowShown() {
+    super.onWindowShown();
+    if (android.os.Build.VERSION.SDK_INT >= 35 && board != null) {
+      Board visibleBoard = board;
+      visibleBoard.postDelayed(
+          () -> {
+            if (!visibleBoard.isShown()) return;
+            visibleBoard.requestLayout();
+          },
+          350);
     }
   }
 
@@ -169,8 +204,11 @@ public class Keyboard extends InputMethodService {
       return;
     }
     if (!swiped.isEmpty()) Editor.replace(ic, swiped, word + " ");
-    else if (!typed.isEmpty()) Editor.replace(ic, typed, word + " ");
-    else ic.commitText(caps.word(word) + " ", 1);
+    else if (!typed.isEmpty()) {
+      boolean learn = learnable(typed) && standalone(ic, typed);
+      if (Editor.replace(ic, typed, word + " ") && learn)
+        CorrectionMemory.record(this, engine, typed, word);
+    } else ic.commitText(caps.word(word) + " ", 1);
     clear();
     lower();
     refresh();
@@ -237,7 +275,8 @@ public class Keyboard extends InputMethodService {
         prefix = typed.substring(0, typed.length() - 1);
         ic.deleteSurroundingText(1, 0);
       } else if (assist && !original.isEmpty()) {
-        Editor.replace(ic, replacement, original);
+        if (Editor.replace(ic, replacement, original) && learnable(original))
+          CorrectionMemory.record(this, engine, original, original);
       } else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
       clear();
       typed = prefix;
@@ -276,8 +315,15 @@ public class Keyboard extends InputMethodService {
           && prefs.getBoolean("correct", true)
           && " .,!?:".contains(text)
           && old.substring(1).equals(old.substring(1).toLowerCase(Locale.US))) {
-        String target = Capitalization.casing(old, engine.correct(old.toLowerCase(Locale.US)));
-        if (!target.equals(old) && standalone(ic, old) && Editor.replace(ic, old, target + text)) {
+        String input = old.toLowerCase(Locale.US);
+        Autocorrect.Result result = engine.correction(input);
+        boolean eligible = result.options[0] != null && standalone(ic, old);
+        String corrected =
+            eligible && learnable(old)
+                ? CorrectionMemory.apply(this, input, result)
+                : result.automatic;
+        String target = Capitalization.casing(old, corrected);
+        if (eligible && !target.equals(old) && Editor.replace(ic, old, target + text)) {
           original = old;
           replacement = target + text;
           done = true;

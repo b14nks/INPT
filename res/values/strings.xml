@@ -16,7 +16,7 @@
     <string name="choose">"2   Choose INPT"</string>
     <string name="hint">"Try typing here"</string>
     <string name="language">"ENGLISH   /   US"</string>
-    <string name="privacy">"Typing stays on this device. INPT saves only your settings."</string>
+    <string name="privacy">"Typing stays on this device. Learning is optional. No messages are saved."</string>
     <string name="credits">"Dictionary credits"</string>
     <string name="dictionary">"SymSpell English dictionary"</string>
     <string name="selected">"INPT is selected"</string>
@@ -24,4 +24,10 @@
     <string name="disabled">"Enable INPT to get started"</string>
     <string name="done">"Done"</string>
     <string name="close">"Close settings"</string>
+    <string name="learning">Learn corrections</string>
+    <string name="learn_info">Choose or undo the same correction twice to remember it on this device. Turning this off pauses learning. Clear choices to erase them.</string>
+    <string name="clear_learning">Clear learned choices</string>
+    <string name="confirm_clear">Tap again to clear</string>
+    <string name="learning_error">Learning turned off because secure storage is unavailable.</string>
+    <string name="cleared">Learned choices cleared</string>
 </resources>

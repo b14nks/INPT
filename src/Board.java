@@ -51,8 +51,10 @@ final class Board extends LinearLayout {
   public WindowInsets onApplyWindowInsets(WindowInsets insets) {
     if (android.os.Build.VERSION.SDK_INT >= 35) {
       android.graphics.Insets nav =
-          insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
-      setPadding(pad + nav.left, 0, pad + nav.right, pad + nav.bottom);
+          insets.getInsetsIgnoringVisibility(
+              WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
+      setPadding(
+          pad + nav.left, 0, pad + nav.right, pad + nav.bottom + (nav.bottom > 0 ? dp(ime, 8) : 0));
     }
     return super.onApplyWindowInsets(insets);
   }
@@ -323,7 +325,16 @@ final class Board extends LinearLayout {
   }
 
   void addPoint(float px, float py) {
-    if (count >= points.length) count -= 2;
+    // Keep the whole gesture on long swipes, including the final turn.
+    if (count == points.length) {
+      int next = 2;
+      for (int i = 4; i < count; i += 4) {
+        points[next++] = points[i];
+        points[next++] = points[i + 1];
+      }
+      Arrays.fill(points, next, count, 0f);
+      count = next;
+    }
     points[count++] = x(px);
     points[count++] = y(py);
     path.lineTo(px, py);

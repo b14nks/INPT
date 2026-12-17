@@ -29,10 +29,10 @@ final class Engine {
       MAX_PREFIX = 5,
       MAX_CHOICES = 3,
       MIN_DICTIONARY = 60000;
-  static final float FREQUENCY_WEIGHT = .014f,
-      ENDPOINT_WEIGHT = .48f,
-      TURN_WEIGHT = .25f,
-      MAX_ENDPOINT_DISTANCE_SQ = 1.65f,
+  private static final int SHORTLIST = 36;
+  private static final float FREQUENCY_WEIGHT = .005f,
+      ENDPOINT_WEIGHT = .20f,
+      MAX_ENDPOINT_DISTANCE_SQ = 2.30f,
       MAX_SCORE = 4;
   static final int LETTERS = 26, BUCKETS = LETTERS * LETTERS;
   final Map<String, Integer> ranks = new HashMap<>();
@@ -45,13 +45,16 @@ final class Engine {
     final float[] shape;
     final float cost;
     final boolean repeated;
+    final float pathLength;
 
     Entry(String w, int rank) {
       word = w;
       boolean duplicate = false;
       for (int i = 1; i < w.length(); i++) if (w.charAt(i) == w.charAt(i - 1)) duplicate = true;
       repeated = duplicate;
-      shape = sample(path(w));
+      float[] targets = path(w);
+      pathLength = length(targets, targets.length);
+      shape = sample(targets);
       cost = (float) Math.log(1 + rank) * FREQUENCY_WEIGHT;
     }
   }
@@ -67,7 +70,7 @@ final class Engine {
         if (!letters(w) || ranks.containsKey(w)) continue;
         int rank = ranks.size() + 1;
         ranks.put(w, rank);
-        autocorrect.index(w,rank);
+        autocorrect.index(w, rank);
         if (w.length() < 2) continue;
         for (int i = 1; i <= Math.min(MAX_PREFIX, w.length() - 1); i++) {
           List<String> group = prefixes.computeIfAbsent(w.substring(0, i), k -> new ArrayList<>());
@@ -139,7 +142,7 @@ final class Engine {
     if (length < 4 || length > points.length || length % 2 != 0) return Collections.emptyList();
     float[] trace = sample(points, length);
     try {
-      return rank(trace, hasLoop(points, length));
+      return rank(trace, hasLoop(points, length), length(points, length));
     } finally {
       Arrays.fill(trace, 0f);
     }
@@ -159,38 +162,123 @@ final class Engine {
     return false;
   }
 
-  private List<String> rank(float[] trace, boolean loop) {
-    float[] best = {MAX_SCORE, MAX_SCORE, MAX_SCORE};
-    String[] result = new String[MAX_CHOICES];
-    for (int i = 0; i < BUCKETS; i++) {
-      float start = dist(trace[0], trace[1], i / 26),
-          end = dist(trace[2 * SAMPLES - 2], trace[2 * SAMPLES - 1], i % 26);
-      if (start > MAX_ENDPOINT_DISTANCE_SQ || end > MAX_ENDPOINT_DISTANCE_SQ) continue;
-      for (Entry e : buckets.get(i)) {
-        float score = e.cost + (loop && !e.repeated ? .09f : 0) + ENDPOINT_WEIGHT * (start + end);
-        // Preserve short turns that distinguish similar paths.
-        float peak = 0;
-        for (int j = 0; j < trace.length && score < best[MAX_CHOICES - 1]; j += 2) {
-          float d = sq(trace[j] - e.shape[j]) + sq(trace[j + 1] - e.shape[j + 1]);
-          peak = Math.max(peak, d);
-          score += d / SAMPLES;
-        }
-        score += TURN_WEIGHT * peak;
-        for (int j = 0; j < MAX_CHOICES; j++)
-          if (score < best[j]) {
-            for (int k = MAX_CHOICES - 1; k > j; k--) {
-              best[k] = best[k - 1];
-              result[k] = result[k - 1];
-            }
-            best[j] = score;
-            result[j] = e.word;
-            break;
-          }
+  private static float length(float[] p, int size) {
+    float total = 0;
+    for (int i = 2; i < size; i += 2)
+      total += Math.sqrt(sq(p[i] - p[i - 2]) + sq(p[i + 1] - p[i - 1]));
+    return total;
+  }
+
+  // A finger often cuts across a corner before it reaches the key center.
+  // Simulate entering and leaving each turn, skipping repeated letters.
+  private static float[] rounded(String word) {
+    float[] path = new float[word.length() * 6];
+    int size = 0;
+    for (int i = 0; i < word.length(); i++) {
+      int prev = word.charAt(Math.max(0, i - 1)) - 'a', key = word.charAt(i) - 'a';
+      while (i + 1 < word.length() && word.charAt(i + 1) == word.charAt(i)) i++;
+      int next = word.charAt(Math.min(word.length() - 1, i + 1)) - 'a';
+      for (int step = -1; step <= 1; step++) {
+        float back = step == -1 ? .27f : step == 0 ? .08f : 0,
+            forward = step == 1 ? .27f : step == 0 ? .08f : 0;
+        path[size++] = X[key] + back * (X[prev] - X[key]) + forward * (X[next] - X[key]);
+        path[size++] = Y[key] + back * (Y[prev] - Y[key]) + forward * (Y[next] - Y[key]);
       }
     }
-    ArrayList<String> hits = new ArrayList<>();
+    return sample(path, size);
+  }
+
+  // Align nearby samples even when a finger rounds a corner or takes a shortcut.
+  // The narrow band keeps unrelated turns from matching and bounds work per candidate.
+  private static float aligned(float[] trace, float[] model, float[] costs) {
+    final int width = SAMPLES + 1;
+    Arrays.fill(costs, Float.POSITIVE_INFINITY);
+    costs[0] = 0;
+    for (int i = 1; i <= SAMPLES; i++) {
+      int row = (i % 2) * width, prev = width - row;
+      int first = Math.max(1, i - 3), last = Math.min(SAMPLES, i + 3);
+      costs[row + first - 1] = Float.POSITIVE_INFINITY;
+      for (int j = first; j <= last; j++) {
+        float d = sq(trace[2 * i - 2] - model[2 * j - 2]) + sq(trace[2 * i - 1] - model[2 * j - 1]);
+        float diagonal = costs[prev + j - 1];
+        float shift = Math.min(costs[prev + j], costs[row + j - 1]) + .026f;
+        costs[row + j] = d + Math.min(diagonal, shift);
+      }
+      if (last < SAMPLES) costs[row + last + 1] = Float.POSITIVE_INFINITY;
+    }
+    return costs[(SAMPLES % 2) * width + SAMPLES] / SAMPLES;
+  }
+
+  private List<String> rank(float[] trace, boolean loop, float travel) {
+    Entry[] shortlist = new Entry[SHORTLIST];
+    float[] rough = new float[SHORTLIST];
+    Arrays.fill(rough, MAX_SCORE);
+    int last = trace.length - 2;
+    for (int i = 0; i < BUCKETS; i++) {
+      float start = dist(trace[0], trace[1], i / LETTERS);
+      float end = dist(trace[last], trace[last + 1], i % LETTERS);
+      if (start > MAX_ENDPOINT_DISTANCE_SQ || end > MAX_ENDPOINT_DISTANCE_SQ) continue;
+      float penalty = ENDPOINT_WEIGHT * (start + end);
+      for (Entry e : buckets.get(i)) {
+        float score = e.cost + penalty;
+        float cutoff = rough[SHORTLIST - 1];
+        for (int j = 0; j < trace.length && score < cutoff; j += 2)
+          score += (sq(trace[j] - e.shape[j]) + sq(trace[j + 1] - e.shape[j + 1])) / SAMPLES;
+        if (score >= cutoff) continue;
+        int slot = SHORTLIST - 1;
+        while (slot > 0 && score < rough[slot - 1]) {
+          rough[slot] = rough[slot - 1];
+          shortlist[slot] = shortlist[slot - 1];
+          slot--;
+        }
+        rough[slot] = score;
+        shortlist[slot] = e;
+      }
+    }
+    float[] best = {MAX_SCORE, MAX_SCORE, MAX_SCORE};
+    String[] result = new String[MAX_CHOICES];
+    float[] costs = new float[2 * (SAMPLES + 1)];
+    for (Entry e : shortlist) {
+      if (e == null) break;
+      float endpoints =
+          dist(trace[0], trace[1], e.word.charAt(0) - 'a')
+              + dist(trace[last], trace[last + 1], e.word.charAt(e.word.length() - 1) - 'a');
+      float lengthError = (e.pathLength - travel) / Math.max(4, travel);
+      float fit = aligned(trace, e.shape, costs);
+      if (lengthError > .04f && e.word.length() > 2)
+        fit = Math.min(fit, aligned(trace, rounded(e.word), costs) + .012f);
+      // Keep short distinguishing turns on precise traces. Cap this term so
+      // a single missed corner won't dominate a rounded gesture.
+      float peak = 0;
+      for (int j = 0; j < trace.length; j += 2) {
+        peak = Math.max(peak, sq(trace[j] - e.shape[j]) + sq(trace[j + 1] - e.shape[j + 1]));
+      }
+      float score =
+          .24f * Math.min(.18f, peak)
+              + e.cost
+              + (loop && !e.repeated ? .055f : 0)
+              + .067f * endpoints
+              + (lengthError < 0 ? .85f : .34f) * sq(lengthError)
+              + fit;
+      for (int j = 0; j < MAX_CHOICES; j++)
+        if (score < best[j]) {
+          for (int k = MAX_CHOICES - 1; k > j; k--) {
+            best[k] = best[k - 1];
+            result[k] = result[k - 1];
+          }
+          best[j] = score;
+          result[j] = e.word;
+          break;
+        }
+    }
+    Arrays.fill(costs, 0f);
+    List<String> hits = new ArrayList<>();
     for (String w : result) if (w != null) hits.add(w);
     return hits;
+  }
+
+  Autocorrect.Result correction(String w) {
+    return autocorrect.evaluate(w);
   }
 
   String correct(String w) {
@@ -201,8 +289,8 @@ final class Engine {
     List<String> out = new ArrayList<>();
     if (w.isEmpty()) return Arrays.asList("I", "the", "and");
     out.add(w);
-    for(String candidate:autocorrect.evaluate(w).options) {
-      if(candidate!=null&&!candidate.equals(w))out.add(candidate);
+    for (String candidate : autocorrect.evaluate(w).options) {
+      if (candidate != null && !candidate.equals(w)) out.add(candidate);
     }
     List<String> group = prefixes.get(w.substring(0, Math.min(MAX_PREFIX, w.length())));
     if (group != null)

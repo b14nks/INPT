@@ -4,6 +4,22 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.5.0
+
+Autocorrect checks more candidates for long words with two mistakes and weighs different edits separately. Android 15 and newer get extra space above the navigation controls.
+
+Turn on **Learn corrections** in typing settings to personalize autocorrect. Undo the same correction twice to keep your spelling, or pick the same correction twice to use it automatically. A different choice resets that preference. Turning learning off pauses it. Tap **Clear learned choices** twice to erase the choices.
+
+Learning is off by default. INPT saves up to 256 keyed fingerprints of spellings and candidate lists with a choice and confirmation state. It uses Android Keystore and saves no readable words or messages. Passwords, fields with suggestions disabled and editors requesting no personalized learning skip both recording and applying preferences.
+
+For a separate set of synthetic autocorrect tests, run `InputBenchmark` with `dev corrections` or `holdout corrections`. The latter includes 767 two-error cases (typo 5).
+
+### Swipe and autocorrect improvements included in 1.5.0
+
+Swipe matching compares sharp and rounded turns, allows variation in where you change direction, and considers the total distance traveled. Autocorrect can recover from two mistakes even when one is at the start or end of a long word. Common joined words such as `ofcourse` and `eachother` get spaces. A standalone lowercase `i` becomes `I`. Tap Backspace immediately to undo.
+
+The synthetic comparison in `tests/InputBenchmark.java` runs against the local dictionary. Pass `holdout` for a separate group of 2,000 words. It counts top guesses, suggestions and incorrect replacements. Synthetic results do not measure real-world accuracy.
+
 ## Version 1.4.1
 
 Autocorrect considers key distance, accidental double taps, swaps and word frequency. Longer misspellings with two errors can match common words with the same first and last letters. Close calls stay in the suggestion bar. For example, try `theyre`, `wasnt` and `tommorow`. Explicit corrections for familiar contractions and common typos can override dictionary entries. All ranking runs locally.
@@ -67,6 +83,6 @@ Use a dedicated Android 15 emulator with a 720 × 1520 display at 320 dpi, gestu
 ./tests/emulator.ps1 -Serial emulator-5574 -Adb 'C:/Android/platform-tools/adb.exe'
 ```
 
-The script installs a separate test fixture, types synthetic text, checks corrections, undo, protected fields, Shift, gestures and all 20 theme backgrounds, then returns the theme to Auto and removes the fixture. The tests use fixed screen coordinates for swipe gestures and theme samples. They do not assess physical haptics or every Android editor.
+The learning test clears learned choices. The script installs a separate test fixture, types synthetic text, checks corrections, undo, protected fields, Shift, gestures and all 20 theme backgrounds, then returns the theme to Auto and removes the fixture. The tests use fixed screen coordinates for swipe gestures and theme samples. They do not assess physical haptics or every Android editor.
 
 English frequencies from https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell/frequency_dictionary_en_82_765.txt with license in assets/LICENSE.txt.
