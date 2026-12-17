@@ -4,6 +4,12 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.8.1
+
+Swipe matching considers the direction of travel through each turn and gives less weight to incidental loops on long paths. Autocorrect weighs common and less frequent spellings more evenly and leaves close calls in the suggestion bar.
+
+Run `InputBenchmark holdout mixed` against the bundled dictionary to reproduce the synthetic comparison. Use the same benchmark source with both engine versions. It covers 2,500 words across four gesture styles and six typo categories. On this set, first-choice swipe matches rose from 8,711 to 8,865 out of 10,000. Correct automatic replacements rose from 9,529 to 9,547 out of 11,494 typos. Incorrect replacements fell from 210 to 170. Real typing results will vary.
+
 ## Version 1.8.0
 
 Tap the clipboard beside the settings gear to paste plain text at the cursor or replace a selection. INPT reads the clipboard only when you tap Paste. It keeps no clipboard history and excludes pasted text from autocorrect and personal learning. The three suggestion slots remain available.

@@ -75,10 +75,26 @@ public final class InputBenchmark {
     boolean corrections = args.length > 1 && args[1].equals("corrections");
     boolean fresh = corrections && args.length > 2 && args[2].equals("fresh");
     int offset = (fresh ? 8000 : corrections ? 4000 : 0) + (hold ? 2000 : 0);
-    words = words.subList(offset, offset + 2000);
+    // Reserve the last common words and a separate slice of less frequent words.
+    boolean mixed = hold && args.length > 1 && args[1].equals("mixed");
+    if (mixed) {
+      List<String> rare = new ArrayList<>();
+      for (String w : e.ranks.keySet()) {
+        int rank = e.ranks.get(w);
+        if (rank > 14000 && rank <= 40000 && w.length() >= 3 && w.length() <= 12) rare.add(w);
+      }
+      Collections.sort(rare);
+      Collections.shuffle(rare, new Random(30721));
+      words = new ArrayList<>(words.subList(12000, words.size()));
+      words.addAll(rare.subList(4000, 4000 + 2500 - words.size()));
+    } else words = words.subList(offset, offset + 2000);
     Random r =
         new Random(
-            fresh ? (hold ? 618 : 704) : corrections ? (hold ? 321 : 512) : (hold ? 972 : 371));
+            mixed
+                ? 8794
+                : fresh
+                    ? (hold ? 618 : 704)
+                    : corrections ? (hold ? 321 : 512) : (hold ? 972 : 371));
     for (int op = 0; !corrections && op < 4; op++) {
       int first = 0, top = 0, miss = 0;
       long time = 0;

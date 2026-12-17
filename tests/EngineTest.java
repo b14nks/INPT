@@ -78,6 +78,16 @@ public class EngineTest {
     engine.usePersonalWords(java.util.Collections.emptyMap());
     check(!engine.swipe(Engine.path("zevora")).contains("zevora"), "Remove swipe");
     check(!engine.choices("zev").contains("Zevora"), "Remove completion");
+    check(engine.correct("oused").equals("oused"), "Avoid forcing used over housed");
+    check(engine.correct("angeels").equals("angeels"), "Ambiguous angels or angeles");
+    // A rounded swipe with a small E-R-E reversal near the end.
+    float[] there = {
+      4.56f, 0.12f, 4.82f, 0.24f, 5.07f, 0.37f, 5.32f, 0.51f, 5.56f, 0.67f, 5.79f, 0.84f, 5.62f,
+      0.93f, 5.33f, 0.91f, 5.05f, 0.87f, 4.76f, 0.82f, 4.48f, 0.75f, 4.21f, 0.69f, 3.93f, 0.62f,
+      3.65f, 0.53f, 3.38f, 0.44f, 3.12f, 0.33f, 2.88f, 0.18f, 3.04f, 0.04f, 3.32f, -0.04f, 3.44f,
+      0.0f, 3.17f, 0.12f, 2.9f, 0.21f, 2.62f, 0.25f, 2.33f, 0.24f
+    };
+    check(engine.swipe(there).get(0).equals("there"), "Distinguish there from thee");
     Random random = new Random(23);
     for (String word :
         "home hello world keyboard swipe park coffee morning tomorrow thanks there time friend today meeting"

@@ -9,7 +9,7 @@ import java.util.Map;
 final class Autocorrect {
   private static final int TWO_EDIT_LIMIT = 20000;
   private static final int MIN_TWO_EDIT_LENGTH = 7;
-  private static final double MIN_LEAD = .22;
+  private static final double SHORT_LEAD = .25, LONG_LEAD = .235;
   private final Map<String, Integer> ranks;
   Map<String, String> personal = java.util.Collections.emptyMap();
   private final Map<String, String> common = new HashMap<>();
@@ -84,7 +84,9 @@ final class Autocorrect {
     }
 
     void decide() {
-      if (safe && second - first >= MIN_LEAD) automatic = options[0];
+      if (safe
+          && second - first >= (automatic.length() >= MIN_TWO_EDIT_LENGTH ? LONG_LEAD : SHORT_LEAD))
+        automatic = options[0];
     }
   }
 
@@ -152,15 +154,20 @@ final class Autocorrect {
     return result;
   }
 
+  // Flatten differences among common words, then gradually penalize very rare ones.
+  private static double frequencyCost(int rank) {
+    double relative = rank / 42000.0;
+    return .145 * Math.log(rank + 400) + .24 * Math.log1p(relative * relative);
+  }
+
   private void offer(Result r, String word, double penalty, boolean safe) {
     Integer rank = ranks.get(word);
     if (rank == null) {
       String name = personal.get(word);
-      if (name != null) r.offer(name, penalty + .18 * Math.log(270), safe && word.length() >= 4);
+      if (name != null) r.offer(name, penalty + frequencyCost(120), safe && word.length() >= 4);
       return;
     }
-    // Compress the frequency prior so a very common but distant word cannot dominate.
-    double score = penalty + .18 * Math.log(rank + 150);
+    double score = penalty + frequencyCost(rank);
     int limit = word.length() <= 4 ? 5000 : word.length() <= 6 ? 16000 : 40000;
     r.offer(word, score, safe && rank <= limit);
   }

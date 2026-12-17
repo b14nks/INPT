@@ -30,8 +30,8 @@ final class Engine {
       MAX_CHOICES = 3,
       MIN_DICTIONARY = 60000;
   private static final int SHORTLIST = 36;
-  private static final float FREQUENCY_WEIGHT = .005f,
-      ENDPOINT_WEIGHT = .20f,
+  private static final float FREQUENCY_WEIGHT = .0075f,
+      ENDPOINT_WEIGHT = .16f,
       MAX_ENDPOINT_DISTANCE_SQ = 2.30f,
       MAX_SCORE = 4;
   static final int LETTERS = 26, BUCKETS = LETTERS * LETTERS;
@@ -80,7 +80,7 @@ final class Engine {
       float[] targets = path(w);
       pathLength = length(targets, targets.length);
       shape = sample(targets);
-      cost = (float) Math.log(1 + rank) * FREQUENCY_WEIGHT;
+      cost = (float) Math.log(120 + rank) * FREQUENCY_WEIGHT;
     }
   }
 
@@ -223,6 +223,13 @@ final class Engine {
       costs[row + first - 1] = Float.POSITIVE_INFINITY;
       for (int j = first; j <= last; j++) {
         float d = sq(trace[2 * i - 2] - model[2 * j - 2]) + sq(trace[2 * i - 1] - model[2 * j - 1]);
+        // Compare local travel vectors across each aligned point. Normalize by their
+        // energy so a long straight segment doesn't drown out a small turn.
+        if (i > 1 && j > 1 && i < SAMPLES && j < SAMPLES) {
+          float x = trace[2 * i] - trace[2 * i - 4], y = trace[2 * i + 1] - trace[2 * i - 3];
+          float u = model[2 * j] - model[2 * j - 4], v = model[2 * j + 1] - model[2 * j - 3];
+          d += .46f * (sq(x - u) + sq(y - v)) / (.12f + x * x + y * y + u * u + v * v);
+        }
         float diagonal = costs[prev + j - 1];
         float shift = Math.min(costs[prev + j], costs[row + j - 1]) + .026f;
         costs[row + j] = d + Math.min(diagonal, shift);
@@ -276,11 +283,13 @@ final class Engine {
       for (int j = 0; j < trace.length; j += 2) {
         peak = Math.max(peak, sq(trace[j] - e.shape[j]) + sq(trace[j + 1] - e.shape[j + 1]));
       }
+      // Incidental reversals on long paths are weaker evidence for doubled letters.
+      float loopPenalty = loop && !e.repeated ? (travel < 6 ? .065f : .020f) : 0;
       float score =
-          .24f * Math.min(.18f, peak)
+          .10f * Math.min(.18f, peak)
               + e.cost
-              + (loop && !e.repeated ? .055f : 0)
-              + .067f * endpoints
+              + loopPenalty
+              + .043f * endpoints
               + (lengthError < 0 ? .85f : .34f) * sq(lengthError)
               + fit;
       for (int j = 0; j < MAX_CHOICES; j++)
