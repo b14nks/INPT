@@ -62,28 +62,44 @@ final class Look {
     }
   }
 
+  private static final String AUTO = "Auto";
+
+  // Resolve missing or obsolete preferences as Auto without changing saved choices.
+  private static Look pinned(Context c) {
+    String saved;
+    try {
+      saved = prefs(c).getString("theme", AUTO);
+    } catch (ClassCastException invalidType) {
+      return null;
+    }
+    if (AUTO.equals(saved)) return null;
+    for (Look look : palettes(c)) if (look.name.equals(saved)) return look;
+    return null;
+  }
+
   static Look current(Context c) {
-    String n = prefs(c).getString("theme", "Auto");
-    if (n.equals("Auto"))
-      n =
-          (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                  == Configuration.UI_MODE_NIGHT_YES
-              ? "Monochrome"
-              : "Paper";
-    for (Look look : palettes(c)) if (look.name.equals(n)) return look;
-    return palettes(c)[0];
+    Look choice = pinned(c);
+    return choice != null ? choice : systemDefault(c);
+  }
+
+  private static Look systemDefault(Context c) {
+    int mode = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+    String name = mode == Configuration.UI_MODE_NIGHT_YES ? "Monochrome" : "Paper";
+    for (Look look : palettes(c)) if (look.name.equals(name)) return look;
+    throw new IllegalStateException("Missing default palette: " + name);
   }
 
   static LinearLayout picker(Context c, Runnable update) {
-    String selected = prefs(c).getString("theme", "Auto");
-    Look look = current(c);
+    Look choice = pinned(c);
+    String selected = choice != null ? choice.name : AUTO;
+    Look look = choice != null ? choice : systemDefault(c);
     LinearLayout holder = new LinearLayout(c);
     holder.setOrientation(LinearLayout.VERTICAL);
     TextView button = label(c, "", 15);
     String title =
         c.getString(
             R.string.title,
-            selected.equals("Auto") ? c.getString(R.string.automatic, look.name) : selected);
+            selected.equals(AUTO) ? c.getString(R.string.automatic, look.name) : selected);
     button.setText(title + "   ▾");
     button.setTextColor(look.accent);
     button.setGravity(Gravity.CENTER);
@@ -107,7 +123,7 @@ final class Look {
         grid.addView(row, -1, dp(c, 54));
       }
       Look option = i < 0 ? look : all[i];
-      String key = i < 0 ? "Auto" : option.name;
+      String key = i < 0 ? AUTO : option.name;
       TextView t =
           label(
               c,
