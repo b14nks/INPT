@@ -1,5 +1,7 @@
 package dev.quietkeys.input;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.inputmethodservice.InputMethodService;
 import android.os.VibrationEffect;
@@ -9,6 +11,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -223,6 +226,37 @@ public class Keyboard extends InputMethodService {
           out.add(Capitalization.casing(typed, choice));
     }
     board.suggest(out);
+  }
+
+  // Read only on an explicit tap. Never resolve content URIs or route pasted text through key().
+  void paste() {
+    InputConnection ic = getCurrentInputConnection();
+    if (ic == null) return;
+    ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+    ClipData clip;
+    try {
+      clip = clipboard == null ? null : clipboard.getPrimaryClip();
+    } catch (SecurityException denied) {
+      Toast.makeText(this, R.string.paste_failed, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    CharSequence text =
+        clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+    if (text == null || text.length() == 0) {
+      Toast.makeText(this, R.string.no_clip_text, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    if (!ic.commitText(text.toString(), 1)) {
+      Toast.makeText(this, R.string.paste_failed, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    clear();
+    if (!caps.locked) {
+      EditorInfo info = getCurrentInputEditorInfo();
+      caps.reset(assist && info != null && ic.getCursorCapsMode(info.inputType) != 0);
+      board.labels();
+    }
+    refresh();
   }
 
   void choose(int index, String word) {

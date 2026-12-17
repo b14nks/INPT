@@ -8,6 +8,9 @@
     <string name="auto_follow">"Auto · follow system"</string>
     <string name="space">"English"</string>
     <string name="settings">"Typing settings"</string>
+    <string name="paste">Paste</string>
+    <string name="no_clip_text">No text to paste</string>
+    <string name="paste_failed">Could not paste here</string>
     <string name="height_label">"Key height"</string>
     <string name="swipe">"Swipe to type"</string>
     <string name="correct">"Autocorrect"</string>

@@ -115,6 +115,39 @@ public class Runner extends Instrumentation {
     click("Done");
   }
 
+  private void copy(String text) {
+    runOnMainSync(
+        () ->
+            fields
+                .getSystemService(android.content.ClipboardManager.class)
+                .setPrimaryClip(android.content.ClipData.newPlainText("INPT test", text)));
+  }
+
+  private void testPaste() {
+    reset(TYPE_CLASS_TEXT);
+    type("teh");
+    copy(" test");
+    click("Paste");
+    expect("Paste after typed prefix", "teh test");
+    runOnMainSync(() -> fields.field.setSelection(4, 8));
+    copy("fresh");
+    click("Paste");
+    expect("Paste replaces selection", "teh fresh");
+    copy("");
+    click("Paste");
+    expect("Empty paste preserves text", "teh fresh");
+    reset(TYPE_CLASS_TEXT);
+    copy("Zevora");
+    for (int i = 0; i < 3; i++) {
+      click("Paste");
+      click("Space");
+    }
+    expect("Verbatim repeated paste", "Zevora Zevora Zevora ");
+    reset(TYPE_CLASS_TEXT);
+    type("zev");
+    if (find("Zevora") != null) throw new AssertionError("Learned pasted text");
+  }
+
   private void testWords() {
     reset(TYPE_CLASS_TEXT);
     click("Typing settings");
@@ -122,6 +155,7 @@ public class Runner extends Instrumentation {
       throw new AssertionError("Use a fresh dictionary");
     click("Learn new words");
     click("Done");
+    testPaste();
     runOnMainSync(
         () ->
             fields.field.setImeOptions(
@@ -244,6 +278,13 @@ public class Runner extends Instrumentation {
     click("Learn corrections");
     click("Done");
     SystemClock.sleep(900);
+    reset(TYPE_CLASS_TEXT);
+    copy("teh");
+    click("Paste");
+    click("Space");
+    click("Paste");
+    click("Space");
+    expect("Paste bypasses correction learning", "teh teh ");
     swipeExpect("Baseline swipe", "home");
     String alternative = find("home").getParent().getChild(1).getText().toString();
     if (alternative.isEmpty() || alternative.equals("home"))
@@ -505,6 +546,7 @@ public class Runner extends Instrumentation {
         click(names[i]);
         SystemClock.sleep(650);
         if (find("Space") == null) throw new AssertionError("Picker still open");
+        if (find("Paste") == null) throw new AssertionError("Missing Paste in " + names[i]);
         Bitmap screen = ui.takeScreenshot();
         int color = screen.getPixel(3, 1130);
 

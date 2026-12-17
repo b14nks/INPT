@@ -4,6 +4,10 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.8.0
+
+Tap the clipboard beside the settings gear to paste plain text at the cursor or replace a selection. INPT reads the clipboard only when you tap Paste. It keeps no clipboard history and excludes pasted text from autocorrect and personal learning. The three suggestion slots remain available.
+
 ## Version 1.7.0
 
 **Learn new words** is separate from **Learn corrections** and starts off. Type an unfamiliar word and keep it three times, using Space or choosing your spelling in the suggestion bar. Undoing an automatic correction after Space counts as keeping your original spelling. INPT uses the word in completions, autocorrect and swipe matching. It remembers an initial capital when most of the first nine examples have one. Three-letter words are available for completion and swiping, with automatic typo replacement limited to longer words. This English keyboard supports words of 3–22 letters A–Z with an optional initial capital.

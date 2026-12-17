@@ -21,6 +21,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -100,6 +101,11 @@ final class Board extends LinearLayout {
             node.setClassName("android.widget.Button");
           }
         });
+    v.setBackground(buttonBackground(fill));
+    return v;
+  }
+
+  private InsetDrawable buttonBackground(int fill) {
     StateListDrawable bg = new StateListDrawable();
     int radius = look.radius;
     bg.addState(
@@ -114,8 +120,7 @@ final class Board extends LinearLayout {
         aero && fill != 0
             ? surface(fill == look.accent ? Aero.LIME : fill == look.line ? Aero.BLUE : Aero.GLASS)
             : face);
-    v.setBackground(new InsetDrawable(bg, gap, dp(ime, 3), gap, dp(ime, 3)));
-    return v;
+    return new InsetDrawable(bg, gap, dp(ime, 3), gap, dp(ime, 3));
   }
 
   LinearLayout row(int h) {
@@ -165,6 +170,14 @@ final class Board extends LinearLayout {
         v.setOnClickListener(view -> ime.choose(index, v.getText().toString()));
         strip.addView(v, new LayoutParams(0, -1, 1));
       }
+      ImageButton paste = new ImageButton(ime);
+      paste.setBackground(buttonBackground(0));
+      paste.setPadding(0, 0, 0, 0);
+      paste.setImageResource(R.drawable.ic_paste);
+      paste.setColorFilter(accent(ime));
+      paste.setContentDescription(ime.getString(R.string.paste));
+      paste.setOnClickListener(v -> ime.paste());
+      strip.addView(paste, dp(ime, 48), -1);
     }
     TextView gear = button(settings ? ime.getString(R.string.done) : "⚙", settings ? 15 : 23, 0);
     gear.setTextColor(accent(ime));
