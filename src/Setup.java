@@ -1,0 +1,124 @@
+package dev.quietkeys.input;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.content.*;
+import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+
+public class Setup extends Activity {
+    LinearLayout page;
+    TextView status;
+    Look applied;
+    EditText test;
+    static SharedPreferences prefs(Context c){return c.getSharedPreferences("typing",0);}
+    static int dp(Context c,int n){return Math.round(c.getResources().getDisplayMetrics().density*n);}
+    static int ink(Context c){return Look.current(c).fg;}
+    static int base(Context c){return Look.current(c).bg;}
+    static int blue(Context c){return Look.current(c).accent;}
+    static GradientDrawable rounded(int color,int radius){
+        GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(radius);return g;
+    }
+    static TextView label(Context c,String text,int size){
+        TextView t=new TextView(c);t.setText(text);t.setTextSize(size);t.setTextColor(ink(c));t.setTypeface(Look.current(c).font);t.setGravity(Gravity.CENTER_VERTICAL);return t;
+    }
+    static LinearLayout controls(Context c){
+        SharedPreferences p=prefs(c);
+        LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+        String[] names={"Swipe to type","Autocorrect","Vibrate on keypress"};
+        String[] ids={"swipe","correct","buzz"};
+        for(int i=0;i<3;i++){
+            String id=ids[i];
+            Switch s=new Switch(c);s.setText(names[i]);s.setTextColor(ink(c));s.setTextSize(16);
+            s.setTypeface(Look.current(c).font);
+            s.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{blue(c),Look.current(c).muted}));
+            s.setTrackTintList(android.content.res.ColorStateList.valueOf(Look.current(c).line));
+            s.setChecked(p.getBoolean(id,i!=2));
+            s.setOnCheckedChangeListener((v,on)->p.edit().putBoolean(id,on).apply());
+            box.addView(s,-1,dp(c,48));
+        }
+        TextView h=label(c,"Key height · "+p.getInt("height",56)+" dp",15);
+        box.addView(h,-1,dp(c,32));
+        SeekBar bar=new SeekBar(c);bar.setMax(20);bar.setProgress(p.getInt("height",56)-48);bar.setContentDescription("Key height");
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar b,int i,boolean user){h.setText("Key height · "+(48+i)+" dp");}
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){p.edit().putInt("height",48+b.getProgress()).apply();}
+        });
+        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(blue(c)));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(blue(c)));
+        box.addView(bar,-1,dp(c,42));
+        return box;
+    }
+    void action(String title,Runnable task){
+        Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextColor(blue(this));b.setTextSize(16);
+        Look l=Look.current(this);b.setTypeface(l.font);
+        b.setBackground(rounded(l.panel,dp(this,l.radius)));
+        b.setOnClickListener(v->task.run());
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(this,50));lp.bottomMargin=dp(this,12);page.addView(b,lp);
+    }
+    public void onCreate(Bundle state){
+        Look look=applied=Look.current(this);
+        boolean light=android.graphics.Color.luminance(look.bg)>.45f;
+        if(!light)setTheme(android.R.style.Theme_Material_NoActionBar);
+        super.onCreate(state);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(look.bg));
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(base(this));
+        page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        int pad=dp(this,22);page.setPadding(pad,pad,pad,pad);scroll.addView(page);
+        if(android.os.Build.VERSION.SDK_INT>=35)scroll.setOnApplyWindowInsetsListener((v,in)->{
+            android.graphics.Insets edges=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime());
+            v.setPadding(edges.left,edges.top,edges.right,edges.bottom);return in;
+        });
+        setContentView(scroll);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(light?flags:0,flags);
+        }else if(light)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        page.addView(label(this,"INPT",31));
+        status=label(this,"",16);page.addView(status,-1,dp(this,60));
+        action("1   Enable in Android settings",()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        action("2   Choose INPT",()->getSystemService(InputMethodManager.class).showInputMethodPicker());
+        test=new EditText(this);test.setHint("Try typing here");test.setHintTextColor(blue(this));test.setTextColor(ink(this));
+        if(getLastNonConfigurationInstance() instanceof String){
+            test.setText((String)getLastNonConfigurationInstance());test.setSelection(test.length());
+        }
+        test.setMaxLines(3);page.addView(test,-1,dp(this,68));
+        test.setTypeface(look.font);test.setBackgroundTintList(android.content.res.ColorStateList.valueOf(look.accent));
+        page.addView(label(this,"ENGLISH   /   US",14),-1,dp(this,40));
+        options=new LinearLayout(this);options.setOrientation(LinearLayout.VERTICAL);page.addView(options);
+        page.addView(label(this,"Typing stays on this device. INPT saves only your settings.",14),-1,dp(this,80));
+        action("Dictionary credits",()->{
+            try(java.io.InputStream in=getAssets().open("LICENSE.txt")){
+                String license=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A").next();
+                new android.app.AlertDialog.Builder(this).setTitle("SymSpell English dictionary").setMessage("github.com/wolfgarbe/SymSpell"+(char)10+license).setPositiveButton("OK",null).show();
+            }catch(java.io.IOException ignored){}
+        });
+    }
+    public Object onRetainNonConfigurationInstance(){return test.getText().toString();}
+    LinearLayout options;
+    void updateOptions(){
+        options.removeAllViews();
+        options.addView(Look.picker(this,this::updateOptions));
+        options.addView(controls(this));
+    }
+    final SharedPreferences.OnSharedPreferenceChangeListener sync=(p,key)->{
+        if("theme".equals(key)&&applied!=Look.current(this)){options.post(this::recreate);return;}
+        options.post(this::updateOptions);
+    };
+    protected void onPause(){prefs(this).unregisterOnSharedPreferenceChangeListener(sync);super.onPause();}
+    protected void onResume(){
+        super.onResume();
+        if(applied!=Look.current(this)){recreate();return;}
+        updateOptions();
+        prefs(this).registerOnSharedPreferenceChangeListener(sync);
+        String current=Settings.Secure.getString(getContentResolver(),Settings.Secure.DEFAULT_INPUT_METHOD);
+        boolean enabled=false;
+        for(android.view.inputmethod.InputMethodInfo info:getSystemService(InputMethodManager.class).getEnabledInputMethodList())
+            if(info.getPackageName().equals(getPackageName()))enabled=true;
+        status.setText(current!=null&&current.startsWith(getPackageName()+"/")?"INPT is selected":enabled?"Enabled · Choose INPT below":"Enable INPT to get started");
+    }
+}
