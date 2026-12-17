@@ -198,6 +198,21 @@ public class Keyboard extends InputMethodService {
     refresh();
   }
 
+  // Avoid treating the end of an identifier, URL, or partly edited word as a standalone word.
+  private boolean standalone(InputConnection ic, String word) {
+    CharSequence before = ic.getTextBeforeCursor(word.length() + 1, 0);
+    if (before == null || before.length() < word.length()) return false;
+    if (before.length() > word.length()) {
+      char previous = before.charAt(before.length() - word.length() - 1);
+      if (!Character.isWhitespace(previous) && "([{“‘\"".indexOf(previous) < 0) return false;
+    }
+    CharSequence after = ic.getTextAfterCursor(1, 0);
+    if (after == null) return false;
+    return after.length() == 0
+        || Character.isWhitespace(after.charAt(0))
+        || ",!?;:)]}”".indexOf(after.charAt(0)) >= 0;
+  }
+
   void key(String key) {
     InputConnection ic = getCurrentInputConnection();
     if (ic == null) return;
@@ -262,7 +277,7 @@ public class Keyboard extends InputMethodService {
           && " .,!?:".contains(text)
           && old.substring(1).equals(old.substring(1).toLowerCase(Locale.US))) {
         String target = Capitalization.casing(old, engine.correct(old.toLowerCase(Locale.US)));
-        if (!target.equals(old) && Editor.replace(ic, old, target + text)) {
+        if (!target.equals(old) && standalone(ic, old) && Editor.replace(ic, old, target + text)) {
           original = old;
           replacement = target + text;
           done = true;

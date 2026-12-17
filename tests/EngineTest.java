@@ -41,6 +41,22 @@ public class EngineTest {
       String found = engine.correct(p[0]);
       check(found.equals(p[1]), pair + " got " + found);
     }
+    for (String pair :
+        "teh:the thsi:this taht:that yuo:you adn:and hte:the helo:hello helol:hello helllo:hello wrold:world wrld:world wokring:working writting:writing goverment:government peopel:people freind:friend seperately:separately definately:definitely becuase:because becasue:because beacuse:because becouse:because tomorow:tomorrow tommorow:tomorrow tommorrow:tomorrow tomorroe:tomorrow recieve:receive beleive:believe embarass:embarrass adress:address thier:their wierd:weird mesage:message messgae:message messsage:message amazign:amazing almsot:almost keybaord:keyboard keybord:keyboard kebyoard:keyboard autocorect:autocorrect succesful:successful restaraunt:restaurant alot:a_lot doesnt:doesn't shouldnt:shouldn't wouldnt:wouldn't couldnt:couldn't ive:I've youre:you're havent:haven't wasnt:wasn't theyre:they're theyve:they've thats:that's didnt:didn't couldntve:couldn't've"
+            .split(" ")) {
+      String[] parts = pair.split(":");
+      check(engine.correct(parts[0]).equals(parts[1].replace('_', ' ')), pair);
+    }
+    for (String keep :
+        "ben alex jane john taylor avery inpt krnl odmt graphene pixel github codex openai kotlin adb api imho idk btw lol brb omg lmao tbh smh thx pls plz rn gonna wanna yeah nah nope yup okay ok cantaloupe form from were well shell ill its lets hell duck ducking food good today home their there typing quiet keys"
+            .split(" ")) {
+      check(engine.correct(keep).equals(keep), "Changed intentional spelling: " + keep);
+    }
+    check(
+        engine.choices("keyboars").contains("keyboard")
+            && engine.correct("keyboars").equals("keyboars"),
+        "Offer ambiguous guesses without committing");
+    check(engine.choices("theyre").get(1).equals("they're"), "Contraction suggestion");
     check(engine.choices("teh").get(1).equals("the"), "Correction placement");
     check(engine.choices("keybo").contains("keyboard"), "Completion");
     check(engine.swipe(new float[] {0, 0}).isEmpty(), "Incomplete gesture");

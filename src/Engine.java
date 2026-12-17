@@ -38,7 +38,7 @@ final class Engine {
   final Map<String, Integer> ranks = new HashMap<>();
   final List<List<Entry>> buckets = new ArrayList<>();
   final Map<String, List<String>> prefixes = new HashMap<>();
-  final Map<String, String> common = new HashMap<>();
+  private final Autocorrect autocorrect = new Autocorrect(ranks);
 
   static class Entry {
     final String word;
@@ -58,12 +58,6 @@ final class Engine {
 
   Engine(InputStream input) throws IOException {
     for (int i = 0; i < BUCKETS; i++) buckets.add(new ArrayList<>());
-    for (String pair :
-        "teh:the adn:and thw:the hte:the helo:hello wprld:world yuo:you taht:that wierd:weird dont:don't didnt:didn't cant:can't im:I'm isnt:isn't wont:won't youre:you're recieve:receive thier:their tomorow:tomorrow becuase:because"
-            .split(" ")) {
-      String[] p = pair.split(":");
-      common.put(p[0], p[1]);
-    }
     try (BufferedReader in = new BufferedReader(new InputStreamReader(input, "UTF-8"))) {
       String line;
       while ((line = in.readLine()) != null) {
@@ -73,6 +67,7 @@ final class Engine {
         if (!letters(w) || ranks.containsKey(w)) continue;
         int rank = ranks.size() + 1;
         ranks.put(w, rank);
+        autocorrect.index(w,rank);
         if (w.length() < 2) continue;
         for (int i = 1; i <= Math.min(MAX_PREFIX, w.length() - 1); i++) {
           List<String> group = prefixes.computeIfAbsent(w.substring(0, i), k -> new ArrayList<>());
@@ -199,47 +194,16 @@ final class Engine {
   }
 
   String correct(String w) {
-    if (common.containsKey(w)) return common.get(w);
-    if (w.length() < 4 || w.length() > 18 || !letters(w) || ranks.containsKey(w)) return w;
-    // Only change unknown words with a single likely typing error.
-    String best = w;
-    double limit = 9.8;
-    for (int i = 0; i <= w.length(); i++) {
-      String left = w.substring(0, i), right = w.substring(i);
-      for (int j = -2; j < 52; j++) {
-        String candidate;
-        double penalty = 0;
-        if (j == -2) {
-          if (right.length() < 2) continue;
-          candidate = left + right.charAt(1) + right.charAt(0) + right.substring(2);
-        } else if (j == -1) {
-          if (right.isEmpty()) continue;
-          candidate = left + right.substring(1);
-          penalty = 1.4;
-        } else if (j < 26) {
-          candidate = left + (char) ('a' + j) + right;
-          penalty = 1.2;
-        } else {
-          if (right.isEmpty() || dist(X[j - 26], Y[j - 26], right.charAt(0) - 'a') > 2.26) continue;
-          candidate = left + (char) ('a' + j - LETTERS) + right.substring(1);
-          penalty = 1;
-        }
-        Integer rank = ranks.get(candidate);
-        if (rank != null && Math.log(rank) + penalty < limit) {
-          limit = Math.log(rank) + penalty;
-          best = candidate;
-        }
-      }
-    }
-    return best;
+    return autocorrect.evaluate(w).automatic;
   }
 
   List<String> choices(String w) {
     List<String> out = new ArrayList<>();
     if (w.isEmpty()) return Arrays.asList("I", "the", "and");
     out.add(w);
-    String correction = correct(w);
-    if (!correction.equals(w)) out.add(correction);
+    for(String candidate:autocorrect.evaluate(w).options) {
+      if(candidate!=null&&!candidate.equals(w))out.add(candidate);
+    }
     List<String> group = prefixes.get(w.substring(0, Math.min(MAX_PREFIX, w.length())));
     if (group != null)
       for (String choice : group) {

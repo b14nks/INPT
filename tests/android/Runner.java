@@ -95,6 +95,10 @@ public class Runner extends Instrumentation {
     }
   }
 
+  private void type(String word) {
+    for (int i = 0; i < word.length(); i++) click(String.valueOf(word.charAt(i)));
+  }
+
   public void onStart() {
     Bundle b = new Bundle();
     try {
@@ -117,6 +121,27 @@ public class Runner extends Instrumentation {
       expect("Autocorrection", "the ");
       click("Delete");
       expect("Correction undo", "teh");
+      click("Space");
+      expect("Keep spelling after undo", "teh ");
+      reset(TYPE_CLASS_TEXT);
+      type("theyre");
+      click("Space");
+      type("tommorow");
+      click(".");
+      expect("Contraction and two edits", "they're tomorrow.");
+      reset(TYPE_CLASS_TEXT);
+      type("inpt");
+      click("Space");
+      type("keyboars");
+      click("Space");
+      expect("Preserve brand and ambiguous input", "inpt keyboars ");
+      reset(TYPE_CLASS_TEXT);
+      click("?123");
+      click("@");
+      click("ABC");
+      type("teh");
+      click("Space");
+      expect("Preserve handle", "@teh ");
       reset(TYPE_CLASS_TEXT);
       click("h");
       click("e");

@@ -4,6 +4,10 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.4.1
+
+Autocorrect considers key distance, accidental double taps, swaps and word frequency. Longer misspellings with two errors can match common words with the same first and last letters. Close calls stay in the suggestion bar. For example, try `theyre`, `wasnt` and `tommorow`. Explicit corrections for familiar contractions and common typos can override dictionary entries. All ranking runs locally.
+
 ## Version 1.4.0
 
 - Shift and Caps Lock work independently of suggestions, including in password and email fields.
@@ -13,7 +17,7 @@ An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a s
 
 ## Themes
 
-INPT 1.4.0 includes 20 [KRNL](https://github.com/b14nks/KRNL) themes and a redesigned Frutiger Aero keyboard. Auto follows Android with Paper in light mode and Monochrome in dark mode. Choose **Theme** in the app or keyboard settings to pin a different style. All themes work offline.
+INPT includes 20 [KRNL](https://github.com/b14nks/KRNL) themes and a redesigned Frutiger Aero keyboard. Auto follows Android with Paper in light mode and Monochrome in dark mode. Choose **Theme** in the app or keyboard settings to pin a different style. All themes work offline.
 
 | Monochrome | Paper |
 | --- | --- |
