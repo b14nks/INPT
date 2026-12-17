@@ -73,9 +73,12 @@ public final class InputBenchmark {
     Collections.shuffle(words, new Random(30721));
     boolean hold = args.length > 0 && args[0].equals("holdout");
     boolean corrections = args.length > 1 && args[1].equals("corrections");
-    int offset = (corrections ? 4000 : 0) + (hold ? 2000 : 0);
+    boolean fresh = corrections && args.length > 2 && args[2].equals("fresh");
+    int offset = (fresh ? 8000 : corrections ? 4000 : 0) + (hold ? 2000 : 0);
     words = words.subList(offset, offset + 2000);
-    Random r = new Random(corrections ? (hold ? 321 : 512) : (hold ? 972 : 371));
+    Random r =
+        new Random(
+            fresh ? (hold ? 618 : 704) : corrections ? (hold ? 321 : 512) : (hold ? 972 : 371));
     for (int op = 0; !corrections && op < 4; op++) {
       int first = 0, top = 0, miss = 0;
       long time = 0;

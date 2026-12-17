@@ -103,6 +103,61 @@ public class Runner extends Instrumentation {
     for (int i = 0; i < word.length(); i++) click(String.valueOf(word.charAt(i)));
   }
 
+  private void swipeExpect(String name, String word) {
+    reset(TYPE_CLASS_TEXT);
+    gesture(false);
+    expect(name, word + " ");
+  }
+
+  private void testEditing() {
+    reset(TYPE_CLASS_TEXT);
+    type("so");
+    click("Space");
+    click("i");
+    click("Space");
+    expect("Pronoun on space", "so I ");
+    click("Delete");
+    expect("Undo pronoun", "so i");
+    reset(TYPE_CLASS_TEXT);
+    click("i");
+    click(".");
+    expect("Pronoun punctuation", "I.");
+    reset(TYPE_CLASS_TEXT);
+    click("i");
+    gesture(false);
+    expect("Pronoun before swipe", "I home ");
+    reset(TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    click("i");
+    click("Enter");
+    expect("Pronoun before newline", "I\n");
+    reset(TYPE_CLASS_TEXT);
+    click("x");
+    click("Delete");
+    type("hi");
+    expect("Restore initial capital", "Hi");
+    click(".");
+    click("Space");
+    type("ab");
+    click("Delete");
+    click("Delete");
+    type("go");
+    expect("Restore sentence capital", "Hi. Go");
+    click("Delete");
+    click("o");
+    expect("No capital mid-word", "Hi. Go");
+    click("Space");
+    click("x");
+    click("Delete");
+    type("on");
+    expect("No capital mid-sentence", "Hi. Go on");
+    reset(TYPE_CLASS_TEXT);
+    click("x");
+    click("Delete");
+    click("Shift");
+    click("h");
+    expect("Manual lowercase override", "h");
+  }
+
   private void testLearning() {
     reset(TYPE_CLASS_TEXT);
     click("Typing settings");
@@ -111,6 +166,23 @@ public class Runner extends Instrumentation {
     click("Learn corrections");
     click("Done");
     SystemClock.sleep(900);
+    swipeExpect("Baseline swipe", "home");
+    String alternative = find("home").getParent().getChild(1).getText().toString();
+    if (alternative.isEmpty() || alternative.equals("home"))
+      throw new AssertionError("Missing swipe alternative");
+    click(alternative);
+    expect("First swipe choice", alternative + " ");
+    swipeExpect("Single vote does not change swipe", "home");
+    click(alternative);
+    expect("Second swipe choice", alternative + " ");
+    swipeExpect("Learned swipe", alternative);
+    click("home");
+    expect("Reverse swipe choice", "home ");
+    swipeExpect("Previous winner restored", "home");
+    click(alternative);
+    swipeExpect("Retrain swipe", "home");
+    click(alternative);
+    swipeExpect("Confirmed swipe", alternative);
     for (int i = 0; i < 2; i++) {
       reset(TYPE_CLASS_TEXT);
       type("teh");
@@ -127,6 +199,7 @@ public class Runner extends Instrumentation {
         () ->
             fields.field.setImeOptions(
                 android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING));
+    swipeExpect("Private swipe", "home");
     for (int i = 0; i < 2; i++) {
       reset(TYPE_CLASS_TEXT);
       type("teh");
@@ -159,6 +232,7 @@ public class Runner extends Instrumentation {
     type("teh");
     click("Space");
     expect("Paused", "the ");
+    swipeExpect("Paused swipe", "home");
     click("Typing settings");
     click("Learn corrections");
     click("Done");
@@ -166,6 +240,7 @@ public class Runner extends Instrumentation {
     type("teh");
     click("Space");
     expect("Resume", "teh ");
+    swipeExpect("Resumed swipe", alternative);
     click("Typing settings");
     click("Clear learned choices");
     click("Tap again to clear");
@@ -174,6 +249,7 @@ public class Runner extends Instrumentation {
     type("teh");
     click("Space");
     expect("Forget original", "the ");
+    swipeExpect("Forget swipe", "home");
     reset(TYPE_CLASS_TEXT);
     type("keyboars");
     click("Space");
@@ -293,6 +369,7 @@ public class Runner extends Instrumentation {
       click("2");
       expect("Decimal", "1.2");
       reset(TYPE_CLASS_TEXT);
+      testEditing();
       testLearning();
       reset(TYPE_CLASS_TEXT);
       String[] names = {

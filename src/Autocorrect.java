@@ -20,17 +20,19 @@ final class Autocorrect {
     common.put("i", "I");
     for (String entry :
         ("teh:the tge:the tje:the adn:and thw:the hte:the helo:hello wprld:world yuo:you taht:that"
-                + " wierd:weird recieve:receive thier:their tomorow:tomorrow becuase:because"
-                + " alot:a_lot im:I'm ive:I've didnt:didn't dont:don't cant:can't wont:won't"
-                + " youre:you're wasnt:wasn't shouldnt:shouldn't wouldnt:wouldn't couldnt:couldn't"
-                + " doesnt:doesn't couldntve:couldn't've shouldve:should've couldve:could've"
-                + " wouldve:would've isnt:isn't arent:aren't werent:weren't havent:haven't"
-                + " hasnt:hasn't hadnt:hadn't theyre:they're theyve:they've theyll:they'll"
-                + " thats:that's whats:what's theres:there's youve:you've youll:you'll youd:you'd"
-                + " weve:we've theyd:they'd wheres:where's wouldntve:wouldn't've"
-                + " shouldntve:shouldn't've mustnt:mustn't mustve:must've ofcourse:of_course"
-                + " aswell:as_well eachother:each_other thankyou:thank_you autocorect:autocorrect"
-                + " autocorret:autocorrect")
+             + " theif:thief wierd:weird recieve:receive thier:their tomorow:tomorrow"
+             + " becuase:because alot:a_lot im:I'm ive:I've didnt:didn't dont:don't cant:can't"
+             + " wont:won't youre:you're wasnt:wasn't shouldnt:shouldn't wouldnt:wouldn't"
+             + " couldnt:couldn't doesnt:doesn't couldntve:couldn't've shouldve:should've"
+             + " couldve:could've wouldve:would've isnt:isn't arent:aren't werent:weren't"
+             + " havent:haven't hasnt:hasn't hadnt:hadn't theyre:they're theyve:they've"
+             + " theyll:they'll thats:that's whats:what's theres:there's youve:you've youll:you'll"
+             + " youd:you'd weve:we've theyd:they'd wheres:where's wouldntve:wouldn't've"
+             + " shouldntve:shouldn't've mustnt:mustn't mustve:must've ofcourse:of_course"
+             + " aswell:as_well eachother:each_other thankyou:thank_you autocorect:autocorrect"
+             + " autocorret:autocorrect imnot:I'm_not dontknow:don't_know alotof:a_lot_of"
+             + " atleast:at_least infact:in_fact assoon:as_soon rightnow:right_now illbe:I'll_be"
+             + " imgoing:I'm_going")
             .split(" ")) {
       int colon = entry.indexOf(':');
       common.put(entry.substring(0, colon), entry.substring(colon + 1).replace('_', ' '));
@@ -119,7 +121,11 @@ final class Autocorrect {
         float d = Engine.dist(Engine.X[key], Engine.Y[key], c - 'a');
         boolean close = d <= 2.26;
         if (!close && (n < 6 || i == 0 || i == n - 1)) continue;
-        offer(result, left + c + right.substring(1), close ? .37 + .13 * d : 1.48, close || n >= 7);
+        offer(
+            result,
+            left + c + right.substring(1),
+            d <= 1.3 ? .50 : close ? .96 : 1.48,
+            close || n >= 7);
       }
     }
     if (n >= MIN_TWO_EDIT_LENGTH && result.options[0] == null) {
@@ -130,7 +136,8 @@ final class Autocorrect {
           if (seenEarlier(w, candidate, group)) continue;
           int cost = distance(w, candidate, costs);
           if (cost <= 20) {
-            boolean safe = candidate.length() >= 8 && candidate.length() >= n;
+            // Leave expensive two-edit matches in the suggestion bar.
+            boolean safe = cost <= 18 && candidate.length() >= 8 && candidate.length() >= n;
             offer(result, candidate, .10 * cost + (group == 0 ? 0 : .08), safe);
           }
         }

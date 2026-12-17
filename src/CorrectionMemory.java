@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.crypto.KeyGenerator;
@@ -84,16 +85,17 @@ final class CorrectionMemory {
 
   // Include the ordered candidates so dictionary changes cannot silently redirect a choice.
   private static String identifier(Context context, String input, Autocorrect.Result result) {
-    if (input.length() < 2
-        || result.options[0] == null
-        || !Setup.prefs(context).getBoolean(ENABLED, false)) return null;
+    if (input.length() < 2 || result.options[0] == null) return null;
+    return fingerprint(context, input + "|" + result.options[0] + "|" + result.options[1]);
+  }
+
+  private static String fingerprint(Context context, String value) {
+    if (!Setup.prefs(context).getBoolean(ENABLED, false)) return null;
     if (key == null) {
       prepare(context);
       return null;
     }
-    byte[] bytes =
-        (input + "|" + result.options[0] + "|" + result.options[1])
-            .getBytes(StandardCharsets.UTF_8);
+    byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
     try {
       Mac mac = Mac.getInstance("HmacSHA256");
       mac.init(key);
@@ -126,8 +128,23 @@ final class CorrectionMemory {
       if (chosen.equalsIgnoreCase(result.options[i])) choice = i + 1;
     // Exclude prefix completions, next-word predictions and swipe alternatives.
     if (choice < 0 || result.options[0] == null) return;
-    String id = identifier(context, input, result);
-    if (id == null) return;
+    vote(context, identifier(context, input, result), choice);
+  }
+
+  // Keep the original winner fixed. Small path variations can swap the two runners-up.
+  static String swipeId(Context context, List<String> candidates) {
+    if (candidates.size() < 2) return null;
+    return fingerprint(context, "swipe:v1|" + String.join("|", candidates));
+  }
+
+  static int preferredSwipe(Context context, String id, int size) {
+    if (id == null) return 0;
+    int index = votes(context).getInt(id, 0) - CONFIRMED;
+    return index > 0 && index < size ? index : 0;
+  }
+
+  static void vote(Context context, String id, int choice) {
+    if (id == null || choice < 0 || choice >= Engine.MAX_CHOICES) return;
     SharedPreferences data = votes(context);
     int prior = data.getInt(id, -1);
     int next = prior == choice || prior == choice + CONFIRMED ? choice + CONFIRMED : choice;

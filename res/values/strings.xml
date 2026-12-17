@@ -25,7 +25,7 @@
     <string name="done">"Done"</string>
     <string name="close">"Close settings"</string>
     <string name="learning">Learn corrections</string>
-    <string name="learn_info">Choose or undo the same correction twice to remember it on this device. Turning this off pauses learning. Clear choices to erase them.</string>
+    <string name="learn_info">Pick the same swipe alternative twice, or choose or undo a typed correction twice. Turning this off pauses learning. Clear choices to erase them.</string>
     <string name="clear_learning">Clear learned choices</string>
     <string name="confirm_clear">Tap again to clear</string>
     <string name="learning_error">Learning turned off because secure storage is unavailable.</string>

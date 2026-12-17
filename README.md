@@ -4,6 +4,12 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.6.0
+
+**Learn corrections** also remembers swipe choices. Select the same alternative twice for swipes with the same top guess and set of alternatives. INPT promotes that word the next time those candidates appear. Picking a different alternative cancels the preference. Swipe learning works with typed autocorrect off. It shares the same opt-in, privacy exclusions, storage limit and clear button as typed corrections. No gesture paths are saved.
+
+Backspacing to the beginning of a sentence restores Shift in supported text fields. Autocorrect recognizes more joined words, distinguishes neighboring keys from more distant taps, and capitalizes standalone `i` before Enter or a swipe. Pass `holdout corrections fresh` to InputBenchmark for an additional synthetic test set.
+
 ## Version 1.5.0
 
 Autocorrect checks more candidates for long words with two mistakes and weighs different edits separately. Android 15 and newer get extra space above the navigation controls.
