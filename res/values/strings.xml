@@ -1,1 +1,27 @@
-<resources><string name="name">INPT</string><string name="english">English (US)</string></resources>
+<resources>
+    <string name="name">"INPT"</string>
+    <string name="english">"English (US)"</string>
+    <string name="dictionary_error">"Dictionary unavailable. Tap typing still works."</string>
+    <string name="height">"Key height · %1$d dp"</string>
+    <string name="title">"Theme   /   %1$s"</string>
+    <string name="automatic">"Auto · %1$s"</string>
+    <string name="auto_follow">"Auto · follow system"</string>
+    <string name="space">"English"</string>
+    <string name="settings">"Typing settings"</string>
+    <string name="height_label">"Key height"</string>
+    <string name="swipe">"Swipe to type"</string>
+    <string name="correct">"Autocorrect"</string>
+    <string name="buzz">"Vibrate on keypress"</string>
+    <string name="enable">"1   Enable in Android settings"</string>
+    <string name="choose">"2   Choose INPT"</string>
+    <string name="hint">"Try typing here"</string>
+    <string name="language">"ENGLISH   /   US"</string>
+    <string name="privacy">"Typing stays on this device. INPT saves only your settings."</string>
+    <string name="credits">"Dictionary credits"</string>
+    <string name="dictionary">"SymSpell English dictionary"</string>
+    <string name="selected">"INPT is selected"</string>
+    <string name="enabled">"Enabled · Choose INPT below"</string>
+    <string name="disabled">"Enable INPT to get started"</string>
+    <string name="done">"Done"</string>
+    <string name="close">"Close settings"</string>
+</resources>

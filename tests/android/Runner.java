@@ -1,0 +1,230 @@
+package local.inpt.checks;
+
+import static android.text.InputType.TYPE_CLASS_NUMBER;
+import static android.text.InputType.TYPE_CLASS_TEXT;
+import static android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL;
+import static android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+import static android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS;
+import static android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+import static android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
+import static android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+public class Runner extends Instrumentation {
+  UiAutomation ui;
+
+  public void onCreate(Bundle b) {
+    super.onCreate(b);
+    start();
+  }
+
+  AccessibilityNodeInfo find(String text) {
+    for (AccessibilityWindowInfo w : ui.getWindows()) {
+      if (w.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue;
+      AccessibilityNodeInfo root = w.getRoot();
+      if (root == null) continue;
+      for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(text)) {
+        if (text.equals("" + n.getContentDescription())
+            || text.equals("" + n.getText())
+            || text.equals("Theme")
+            || text.equals("Auto") && ("" + n.getText()).startsWith("Auto")) return n;
+      }
+    }
+    return null;
+  }
+
+  void click(String text) {
+    for (int attempt = 0; attempt < 16; attempt++) {
+      AccessibilityNodeInfo n = find(text);
+      if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        SystemClock.sleep(145);
+        return;
+      }
+      SystemClock.sleep(120);
+    }
+    throw new RuntimeException("Missing " + text);
+  }
+
+  Fields fields;
+
+  void reset(int type) {
+    runOnMainSync(() -> fields.reset(type));
+    SystemClock.sleep(550);
+  }
+
+  void expect(String name, String expected) {
+    for (int i = 0; i < 12; i++) {
+      boolean[] ok = {false};
+      runOnMainSync(() -> ok[0] = expected.contentEquals(fields.field.getText()));
+      if (ok[0]) {
+        android.util.Log.i("InptChecks", name + " passed");
+        return;
+      }
+      SystemClock.sleep(100);
+    }
+    throw new AssertionError(name);
+  }
+
+  void gesture(boolean cancel) {
+    int[][] points = {{430, 1180}, {606, 1070}, {571, 1296}, {184, 1070}, {184, 1070}};
+    long start = SystemClock.uptimeMillis();
+    for (int i = 0; i < points.length; i++) {
+      int action =
+          i == 0
+              ? MotionEvent.ACTION_DOWN
+              : i == points.length - 1
+                  ? (cancel ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP)
+                  : MotionEvent.ACTION_MOVE;
+      MotionEvent e =
+          MotionEvent.obtain(
+              start, SystemClock.uptimeMillis(), action, points[i][0], points[i][1], 0);
+      e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+      ui.injectInputEvent(e, true);
+      e.recycle();
+      SystemClock.sleep(65);
+    }
+  }
+
+  public void onStart() {
+    Bundle b = new Bundle();
+    try {
+      ui = getUiAutomation();
+      AccessibilityServiceInfo info = ui.getServiceInfo();
+      info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+      ui.setServiceInfo(info);
+      fields =
+          (Fields)
+              startActivitySync(
+                  new Intent(getTargetContext(), Fields.class)
+                      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      SystemClock.sleep(800);
+      reset(TYPE_CLASS_TEXT);
+      SystemClock.sleep(1800);
+      click("t");
+      click("e");
+      click("h");
+      click("Space");
+      expect("Autocorrection", "the ");
+      click("Delete");
+      expect("Correction undo", "teh");
+      reset(TYPE_CLASS_TEXT);
+      click("h");
+      click("e");
+      click("l");
+      click("o");
+      click("hello");
+      expect("Suggestion", "hello ");
+      reset(TYPE_CLASS_TEXT);
+      gesture(true);
+      SystemClock.sleep(300);
+      expect("Cancelled swipe", "");
+      gesture(false);
+      expect("Swipe", "home ");
+      click(".");
+      expect("Swipe punctuation", "home.");
+      for (int variation :
+          new int[] {
+            TYPE_TEXT_VARIATION_PASSWORD,
+            TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            TYPE_TEXT_FLAG_NO_SUGGESTIONS
+          }) {
+        reset(TYPE_CLASS_TEXT | variation);
+        click("Shift");
+        click("a");
+        click("b");
+        click("t");
+        click("e");
+        click("h");
+        click("Space");
+        expect("Shift and plain input " + variation, "Abteh ");
+        if (find("the") != null) throw new AssertionError("Unexpected suggestion");
+        gesture(false);
+        SystemClock.sleep(180);
+        expect("No swipe " + variation, "Abteh ");
+      }
+      reset(TYPE_CLASS_NUMBER | TYPE_NUMBER_FLAG_DECIMAL);
+      click("1");
+      click(".");
+      click("2");
+      expect("Decimal", "1.2");
+      reset(TYPE_CLASS_TEXT);
+      String[] names = {
+        "Frutiger Aero",
+        "Paper",
+        "Nothing",
+        "EVA-UI",
+        "Frost",
+        "Phosphor",
+        "Amber",
+        "Blueprint",
+        "Sakura",
+        "Midnight",
+        "Monochrome",
+        "Solaris",
+        "Industrial",
+        "Ocean",
+        "Bonsai",
+        "Vapor",
+        "Oxide",
+        "EVA-UI Modern",
+        "EVA-UI Mono",
+        "Gameboy",
+        "Auto"
+      };
+      int[] bg = {
+        0xffd9f7ff,
+        0xfff6f5ed,
+        0xff101010,
+        0xff090c0d,
+        0xfff0faff,
+        0xff050a06,
+        0xff140d06,
+        0xff082b59,
+        0xfffff4f4,
+        0xff101022,
+        0xff000000,
+        0xfffff1cf,
+        0xff161616,
+        0xff051c29,
+        0xffecf0dd,
+        0xff190c32,
+        0xff241913,
+        0xff09090b,
+        0xff0a0a0a,
+        0xff9bbc0f,
+        0xff000000
+      };
+      for (int i = 0; i < names.length; i++) {
+        click("Typing settings");
+        click("Theme");
+        click(names[i]);
+        SystemClock.sleep(650);
+        if (find("Space") == null) throw new AssertionError("Picker still open");
+        Bitmap screen = ui.takeScreenshot();
+        int color = screen.getPixel(3, 1130);
+
+        int lower = screen.getPixel(3, 1350);
+        screen.recycle();
+        if (i == 0 ? color == lower : color != bg[i])
+          throw new AssertionError("Palette " + names[i]);
+      }
+      b.putString("result", "All field, gesture and 20 theme checks passed");
+      finish(-1, b);
+    } catch (Throwable t) {
+      b.putString("failure", t.toString());
+      finish(0, b);
+    }
+  }
+}

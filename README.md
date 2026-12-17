@@ -4,9 +4,16 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.4.0
+
+- Shift and Caps Lock work independently of suggestions, including in password and email fields.
+- The keyboard clears gesture coordinates and suggestion state when input ends. It checks the cursor and word before requesting a replacement. If it cannot verify the text, it skips the correction.
+- Words longer than the dictionary limit bypass corrections to avoid changing a suffix. A small swipe loop can signal a repeated letter.
+- If the dictionary fails to load, INPT reports the problem and keeps tap typing available.
+
 ## Themes
 
-INPT 1.3.1 includes 20 [KRNL](https://github.com/b14nks/KRNL) themes and a redesigned Frutiger Aero keyboard. Auto follows Android with Paper in light mode and Monochrome in dark mode. Choose **Theme** in the app or keyboard settings to pin a different style. All themes work offline.
+INPT 1.4.0 includes 20 [KRNL](https://github.com/b14nks/KRNL) themes and a redesigned Frutiger Aero keyboard. Auto follows Android with Paper in light mode and Monochrome in dark mode. Choose **Theme** in the app or keyboard settings to pin a different style. All themes work offline.
 
 | Monochrome | Paper |
 | --- | --- |
@@ -24,7 +31,38 @@ Try typing teh then a space. Backspace immediately restores the original spellin
 
 The only requested permission is vibration. The keyboard keeps recent typing in memory while editing and stores only preferences. Android shows a standard warning for third-party keyboards. Use a non-sensitive test field when evaluating the app.
 
-## Build
-Run ./build.ps1 in PowerShell on Windows. Pass -Tools with a folder containing jdk17/bin, android-15 (Android SDK Build Tools 35 binaries), and android-35/android.jar (SDK Platform 35). Default is ../.tools. The script runs JVM tests and builds a debug-signed APK. Keep the generated quietkeys-debug.jks for updates. Use a separate private release key before distribution.
+## Build on Windows
+
+Use PowerShell 7 and a tools directory containing a JDK 17 folder named `jdk17*`, Android SDK Build Tools 35 under `android-15`, and SDK Platform 35 under `android-35/android.jar`. The default tools directory is `../.tools`. Pass `-Tools` to override it.
+
+```powershell
+./build.ps1 -VerifyOnly
+./build.ps1
+```
+
+Both commands compile the app and run the JVM tests. The second produces a locally signed test APK at `INPT.apk`. Android requires matching signing identities for updates. Existing testers need their original signing key and corresponding Windows credential to build compatible updates.
+
+### Release signing
+
+Only initialize a release identity for a **new distribution**. To build updates, use the existing signing identity.
+
+```powershell
+./build.ps1 -Release -InitializeReleaseKey
+./build.ps1 -Release
+```
+
+The release artifact is `INPT-release.apk`. The first command creates a 3072-bit RSA key and a random credential under `%LOCALAPPDATA%/INPT/Signing`. Windows DPAPI protects the credential for the current user. The second command fails if the release key or credential is unavailable. Keep an encrypted backup of the keystore and a separately protected, recoverable password. Copying the DPAPI file alone to a different computer is insufficient. Never commit signing material.
+
+The release key differs from the test key. Switching from the test build to the release build requires a fresh installation, which clears INPT settings. Select another keyboard before removing your current one.
+
+## Emulator tests
+
+Use a dedicated Android 15 emulator with a 720 × 1520 display at 320 dpi, gesture navigation, US English, dark mode and default INPT settings. Enable INPT, select it and leave the screen unlocked. With the Android SDK platform tools installed, run
+
+```powershell
+./tests/emulator.ps1 -Serial emulator-5574 -Adb 'C:/Android/platform-tools/adb.exe'
+```
+
+The script installs a separate test fixture, types synthetic text, checks corrections, undo, protected fields, Shift, gestures and all 20 theme backgrounds, then returns the theme to Auto and removes the fixture. The tests use fixed screen coordinates for swipe gestures and theme samples. They do not assess physical haptics or every Android editor.
 
 English frequencies from https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell/frequency_dictionary_en_82_765.txt with license in assets/LICENSE.txt.
