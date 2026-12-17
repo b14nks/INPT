@@ -23,6 +23,23 @@ public class Keyboard extends InputMethodService {
   boolean assist, symbols, extra, oversized;
   private boolean privateEditor = true;
 
+  private boolean wordsEnabled() {
+    return assist
+        && !privateEditor
+        && engine != null
+        && prefs.getBoolean(PersonalWords.ENABLED, false);
+  }
+
+  private void syncWords() {
+    if (engine != null)
+      engine.usePersonalWords(wordsEnabled() ? PersonalWords.words() : Collections.emptyMap());
+  }
+
+  private void remember(String word) {
+    if (wordsEnabled() && !engine.ranks.containsKey(word.toLowerCase(Locale.US)))
+      PersonalWords.record(this, word);
+  }
+
   private boolean learning() {
     return assist
         && !privateEditor
@@ -87,6 +104,7 @@ public class Keyboard extends InputMethodService {
     clear();
     assist = false;
     privateEditor = true;
+    syncWords();
     caps.reset(false);
     if (board != null) {
       board.stop();
@@ -124,6 +142,9 @@ public class Keyboard extends InputMethodService {
     privateEditor = (e.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
     if (assist && !privateEditor && prefs.getBoolean(CorrectionMemory.ENABLED, false))
       CorrectionMemory.prepare(this);
+    if (assist && !privateEditor && prefs.getBoolean(PersonalWords.ENABLED, false))
+      PersonalWords.prepare(this);
+    syncWords();
     extra = false;
     symbols = numbers;
     InputConnection ic = getCurrentInputConnection();
@@ -182,6 +203,7 @@ public class Keyboard extends InputMethodService {
   }
 
   void refresh() {
+    syncWords();
     if (board == null || board.settings) return;
     List<String> out = new ArrayList<>();
     if (assist && !symbols && !oversized && engine != null) {
@@ -218,9 +240,11 @@ public class Keyboard extends InputMethodService {
         CorrectionMemory.vote(this, swipeId, swipeCandidates.indexOf(word.toLowerCase(Locale.US)));
       }
     } else if (!typed.isEmpty()) {
-      boolean learn = learnable(typed) && standalone(ic, typed);
-      if (Editor.replace(ic, typed, word + " ") && learn)
-        CorrectionMemory.record(this, engine, typed, word);
+      boolean eligible = (learnable(typed) || wordsEnabled()) && standalone(ic, typed);
+      if (Editor.replace(ic, typed, word + " ") && eligible) {
+        if (learnable(typed)) CorrectionMemory.record(this, engine, typed, word);
+        if (word.equals(typed)) remember(typed);
+      }
     } else ic.commitText(caps.word(word) + " ", 1);
     clear();
     lower();
@@ -236,12 +260,13 @@ public class Keyboard extends InputMethodService {
     if (!swipeEnabled()) return;
     InputConnection ic = getCurrentInputConnection();
     if (ic == null) return;
+    syncWords();
     List<String> hits = engine.swipe(points, count);
     if (hits.isEmpty()) return;
     finishPronoun(ic);
     clear();
     alternatives = new ArrayList<>();
-    for (String hit : hits) alternatives.add(caps.word(hit));
+    for (String hit : hits) alternatives.add(caps.word(engine.display(hit)));
     if (learning() && hits.size() > 1) {
       swipeCandidates = new ArrayList<>(hits);
       Collections.sort(swipeCandidates.subList(1, hits.size()));
@@ -291,6 +316,7 @@ public class Keyboard extends InputMethodService {
   void key(String key) {
     InputConnection ic = getCurrentInputConnection();
     if (ic == null) return;
+    syncWords();
     pendingDelete = false;
     if (key.equals("Shift")) {
       caps.tap(android.os.SystemClock.uptimeMillis());
@@ -313,8 +339,10 @@ public class Keyboard extends InputMethodService {
         prefix = typed.substring(0, typed.length() - 1);
         ic.deleteSurroundingText(1, 0);
       } else if (assist && !original.isEmpty()) {
-        if (Editor.replace(ic, replacement, original) && learnable(original))
-          CorrectionMemory.record(this, engine, original, original);
+        if (Editor.replace(ic, replacement, original)) {
+          if (learnable(original)) CorrectionMemory.record(this, engine, original, original);
+          if (replacement.endsWith(" ")) remember(original);
+        }
       } else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
       clear();
       typed = prefix;
@@ -375,7 +403,16 @@ public class Keyboard extends InputMethodService {
       }
       if (!done && !previousSwipe.isEmpty() && ".,!?".contains(text))
         done = Editor.replace(ic, previousSwipe, previousSwipe.trim() + text);
-      if (!done) ic.commitText(text, 1);
+      if (!done) {
+        boolean keep =
+            wordsEnabled()
+                && old.length() >= 3
+                && " ,!?".contains(text)
+                && !engine.ranks.containsKey(old.toLowerCase(Locale.US))
+                && standalone(ic, old)
+                && Editor.matches(ic, old);
+        if (ic.commitText(text, 1) && keep) remember(old);
+      }
       if (assist && text.equals(" ") && !caps.locked && getCurrentInputEditorInfo() != null) {
         caps.reset(ic.getCursorCapsMode(getCurrentInputEditorInfo().inputType) != 0);
         board.labels();

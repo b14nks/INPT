@@ -68,6 +68,16 @@ public class EngineTest {
     float[] p = Engine.path("to");
     float[] loop = {p[0], p[1], p[2], p[3], p[2] + .33f, p[3] + .1f, p[2], p[3]};
     check(engine.swipe(loop).get(0).equals("too"), "Loop indicates doubled vowel");
+    check(engine.correct("zevora").equals("zevora"), "Name baseline");
+    engine.usePersonalWords(java.util.Collections.singletonMap("zevora", "Zevora"));
+    check(engine.choices("zev").contains("Zevora"), "Personal completion");
+    check(engine.correct("zevora").equals("Zevora"), "Remember capital");
+    check(engine.correct("zeovra").equals("Zevora"), "Personal transposition");
+    check(engine.correct("zebra").equals("zebra"), "Keep known word");
+    check(engine.swipe(Engine.path("zevora")).get(0).equals("zevora"), "Personal swipe");
+    engine.usePersonalWords(java.util.Collections.emptyMap());
+    check(!engine.swipe(Engine.path("zevora")).contains("zevora"), "Remove swipe");
+    check(!engine.choices("zev").contains("Zevora"), "Remove completion");
     Random random = new Random(23);
     for (String word :
         "home hello world keyboard swipe park coffee morning tomorrow thanks there time friend today meeting"

@@ -109,6 +109,84 @@ public class Runner extends Instrumentation {
     expect(name, word + " ");
   }
 
+  private void personalToggle() {
+    click("Typing settings");
+    click("Learn new words");
+    click("Done");
+  }
+
+  private void testWords() {
+    reset(TYPE_CLASS_TEXT);
+    click("Typing settings");
+    if (find("Learn new words") == null || find("Learn new words").isChecked())
+      throw new AssertionError("Use a fresh dictionary");
+    click("Learn new words");
+    click("Done");
+    runOnMainSync(
+        () ->
+            fields.field.setImeOptions(
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING));
+    reset(TYPE_CLASS_TEXT);
+    click("Shift");
+    type("zevora");
+    click("Space");
+    expect("Private use does not count toward learning", "Zevora ");
+    runOnMainSync(() -> fields.field.setImeOptions(0));
+    for (int i = 0; i < 3; i++) {
+      reset(TYPE_CLASS_TEXT);
+      click("Shift");
+      type("zev");
+      if (find("Zevora") != null) throw new AssertionError("Learned too soon");
+      type("ora");
+      click("Space");
+      expect("Keep name", "Zevora ");
+    }
+    reset(TYPE_CLASS_TEXT);
+    type("zev");
+    if (find("Zevora") == null) throw new AssertionError("Missing completion");
+    click("Zevora");
+    expect("Complete word", "Zevora ");
+    reset(TYPE_CLASS_TEXT);
+    type("zevora");
+    click("Space");
+    expect("Use learned capitalization", "Zevora ");
+    reset(TYPE_CLASS_TEXT);
+    type("zeovra");
+    click("Space");
+    expect("Personal typo", "Zevora ");
+    reset(TYPE_CLASS_TEXT);
+    sendPath(
+        new int[][] {
+          {147, 1280}, {184, 1055}, {357, 1280}, {603, 1055}, {252, 1055}, {78, 1167}, {78, 1167}
+        },
+        false);
+    expect("Personal swipe", "Zevora ");
+    runOnMainSync(
+        () ->
+            fields.field.setImeOptions(
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING));
+    reset(TYPE_CLASS_TEXT);
+    type("zev");
+    if (find("Zevora") != null) throw new AssertionError("Private field exposed personal word");
+    runOnMainSync(() -> fields.field.setImeOptions(0));
+    personalToggle();
+    reset(TYPE_CLASS_TEXT);
+    type("zev");
+    if (find("Zevora") != null) throw new AssertionError("Disabled word");
+    personalToggle();
+    reset(TYPE_CLASS_TEXT);
+    type("zev");
+    if (find("Zevora") == null) throw new AssertionError("Resume personal dictionary");
+    click("Typing settings");
+    click("Clear personal dictionary");
+    click("Tap again to clear");
+    click("Done");
+    reset(TYPE_CLASS_TEXT);
+    type("zev");
+    if (find("Zevora") != null) throw new AssertionError("Clear personal dictionary");
+    personalToggle();
+  }
+
   private void testEditing() {
     reset(TYPE_CLASS_TEXT);
     type("so");
@@ -274,6 +352,8 @@ public class Runner extends Instrumentation {
       SystemClock.sleep(800);
       reset(TYPE_CLASS_TEXT);
       SystemClock.sleep(1800);
+      testWords();
+      reset(TYPE_CLASS_TEXT);
       click("t");
       click("e");
       click("h");
@@ -371,6 +451,7 @@ public class Runner extends Instrumentation {
       reset(TYPE_CLASS_TEXT);
       testEditing();
       testLearning();
+
       reset(TYPE_CLASS_TEXT);
       String[] names = {
         "Frutiger Aero",

@@ -30,4 +30,10 @@
     <string name="confirm_clear">Tap again to clear</string>
     <string name="learning_error">Learning turned off because secure storage is unavailable.</string>
     <string name="cleared">Learned choices cleared</string>
+    <string name="words">Learn new words</string>
+    <string name="words_info">Keep an unfamiliar word three times to use it in suggestions, autocorrect and swipes. Spellings and counts are encrypted on this device. Turning this off pauses use and learning.</string>
+    <string name="clear_words">Clear personal dictionary</string>
+    <string name="words_cleared">Personal dictionary cleared</string>
+    <string name="words_error">Personal dictionary paused. Secure storage unavailable.</string>
+    <string name="words_clear_failed">Could not clear personal dictionary</string>
 </resources>

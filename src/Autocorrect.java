@@ -11,6 +11,7 @@ final class Autocorrect {
   private static final int MIN_TWO_EDIT_LENGTH = 7;
   private static final double MIN_LEAD = .22;
   private final Map<String, Integer> ranks;
+  Map<String, String> personal = java.util.Collections.emptyMap();
   private final Map<String, String> common = new HashMap<>();
   private final List<List<String>> groups = new ArrayList<>();
 
@@ -91,6 +92,11 @@ final class Autocorrect {
     Result result = new Result(w);
     int n = w.length();
     if (n < 1 || n > Engine.MAX_WORD || !Engine.letters(w)) return result;
+    if (personal.containsKey(w) && !ranks.containsKey(w)) {
+      result.automatic = personal.get(w);
+      result.options[0] = result.automatic;
+      return result;
+    }
     String fixed = common.get(w);
     if (fixed != null) {
       result.automatic = fixed;
@@ -148,7 +154,11 @@ final class Autocorrect {
 
   private void offer(Result r, String word, double penalty, boolean safe) {
     Integer rank = ranks.get(word);
-    if (rank == null) return;
+    if (rank == null) {
+      String name = personal.get(word);
+      if (name != null) r.offer(name, penalty + .18 * Math.log(270), safe && word.length() >= 4);
+      return;
+    }
     // Compress the frequency prior so a very common but distant word cannot dominate.
     double score = penalty + .18 * Math.log(rank + 150);
     int limit = word.length() <= 4 ? 5000 : word.length() <= 6 ? 16000 : 40000;

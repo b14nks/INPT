@@ -40,6 +40,31 @@ final class Engine {
   final Map<String, List<String>> prefixes = new HashMap<>();
   private final Autocorrect autocorrect = new Autocorrect(ranks);
 
+  private Map<String, String> personal = Collections.emptyMap();
+  private final List<Entry> learnedEntries = new ArrayList<>();
+
+  private List<Entry> bucketFor(String w) {
+    return buckets.get(LETTERS * (w.charAt(0) - 'a') + w.charAt(w.length() - 1) - 'a');
+  }
+
+  void usePersonalWords(Map<String, String> words) {
+    if (personal == words) return;
+    for (Entry entry : learnedEntries) bucketFor(entry.word).remove(entry);
+    learnedEntries.clear();
+    personal = words;
+    autocorrect.personal = words;
+    for (String w : words.keySet()) {
+      if (ranks.containsKey(w)) continue;
+      Entry entry = new Entry(w, 120);
+      learnedEntries.add(entry);
+      bucketFor(w).add(entry);
+    }
+  }
+
+  String display(String word) {
+    return personal.getOrDefault(word, word);
+  }
+
   static class Entry {
     final String word;
     final float[] shape;
@@ -76,9 +101,7 @@ final class Engine {
           List<String> group = prefixes.computeIfAbsent(w.substring(0, i), k -> new ArrayList<>());
           if (group.size() < 12) group.add(w);
         }
-        buckets
-            .get(26 * (w.charAt(0) - 'a') + w.charAt(w.length() - 1) - 'a')
-            .add(new Entry(w, rank));
+        bucketFor(w).add(new Entry(w, rank));
       }
     }
     if (ranks.size() < MIN_DICTIONARY) throw new IOException("Incomplete dictionary");
@@ -291,6 +314,16 @@ final class Engine {
     out.add(w);
     for (String candidate : autocorrect.evaluate(w).options) {
       if (candidate != null && !candidate.equals(w)) out.add(candidate);
+    }
+    if (w.length() >= 2) {
+      for (Map.Entry<String, String> entry : personal.entrySet()) {
+        if (!entry.getKey().startsWith(w)
+            || entry.getKey().equals(w)
+            || out.contains(entry.getValue())) continue;
+        out.add(1, entry.getValue());
+        if (out.size() > MAX_CHOICES) out.remove(MAX_CHOICES);
+        break;
+      }
     }
     List<String> group = prefixes.get(w.substring(0, Math.min(MAX_PREFIX, w.length())));
     if (group != null)

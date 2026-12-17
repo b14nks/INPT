@@ -64,37 +64,41 @@ public class Setup extends Activity {
     return t;
   }
 
+  private static void toggle(LinearLayout box, String id, int title, boolean initial) {
+    Context c = box.getContext();
+    SharedPreferences p = prefs(c);
+    Switch s = new Switch(c);
+    s.setText(title);
+    s.setTextColor(ink(c));
+    s.setTextSize(16);
+    s.setTypeface(Look.current(c).font);
+    s.setThumbTintList(
+        new android.content.res.ColorStateList(
+            new int[][] {{android.R.attr.state_checked}, {}},
+            new int[] {accent(c), Look.current(c).muted}));
+    s.setTrackTintList(android.content.res.ColorStateList.valueOf(Look.current(c).line));
+    s.setChecked(p.getBoolean(id, initial));
+    s.setOnCheckedChangeListener(
+        (v, on) -> {
+          p.edit().putBoolean(id, on).apply();
+          if (on && CorrectionMemory.ENABLED.equals(id)) CorrectionMemory.prepare(c);
+          if (PersonalWords.ENABLED.equals(id)) {
+            if (on) PersonalWords.prepare(c);
+            else PersonalWords.pause();
+          }
+        });
+    box.addView(s, -1, dp(c, 48));
+  }
+
   static LinearLayout controls(Context c) {
     SharedPreferences p = prefs(c);
     LinearLayout box = new LinearLayout(c);
     box.setOrientation(LinearLayout.VERTICAL);
-    String[] names = {
-      c.getString(R.string.swipe),
-      c.getString(R.string.correct),
-      c.getString(R.string.learning),
-      c.getString(R.string.buzz)
-    };
-    String[] ids = {"swipe", "correct", CorrectionMemory.ENABLED, "buzz"};
-    for (int i = 0; i < ids.length; i++) {
-      String id = ids[i];
-      Switch s = new Switch(c);
-      s.setText(names[i]);
-      s.setTextColor(ink(c));
-      s.setTextSize(16);
-      s.setTypeface(Look.current(c).font);
-      s.setThumbTintList(
-          new android.content.res.ColorStateList(
-              new int[][] {{android.R.attr.state_checked}, {}},
-              new int[] {accent(c), Look.current(c).muted}));
-      s.setTrackTintList(android.content.res.ColorStateList.valueOf(Look.current(c).line));
-      s.setChecked(p.getBoolean(id, i < 2));
-      s.setOnCheckedChangeListener(
-          (v, on) -> {
-            p.edit().putBoolean(id, on).apply();
-            if (on && CorrectionMemory.ENABLED.equals(id)) CorrectionMemory.prepare(c);
-          });
-      box.addView(s, -1, dp(c, 48));
-    }
+    toggle(box, "swipe", R.string.swipe, true);
+    toggle(box, "correct", R.string.correct, true);
+    toggle(box, CorrectionMemory.ENABLED, R.string.learning, false);
+    toggle(box, PersonalWords.ENABLED, R.string.words, false);
+    toggle(box, "buzz", R.string.buzz, false);
     TextView h = label(c, c.getString(R.string.height, p.getInt("height", 56)), 15);
     box.addView(h, -1, dp(c, 32));
     SeekBar bar = new SeekBar(c);
@@ -119,15 +123,24 @@ public class Setup extends Activity {
     TextView info = label(c, c.getString(R.string.learn_info), 14);
     info.setPadding(0, dp(c, 10), 0, dp(c, 8));
     box.addView(info, -1, -2);
+    clearButton(c, box, R.string.clear_learning, () -> CorrectionMemory.clear(c));
+    TextView details = label(c, c.getString(R.string.words_info), 14);
+    details.setPadding(0, dp(c, 12), 0, dp(c, 8));
+    box.addView(details, -1, -2);
+    clearButton(c, box, R.string.clear_words, () -> PersonalWords.clear(c));
+    return box;
+  }
+
+  private static void clearButton(Context c, LinearLayout box, int title, Runnable action) {
     Button clear = new Button(c);
-    clear.setText(R.string.clear_learning);
+    clear.setText(title);
     clear.setAllCaps(false);
     clear.setTextColor(accent(c));
     clear.setBackground(rounded(Look.current(c).panel, dp(c, Look.current(c).radius)));
     Runnable cancel =
         () -> {
           clear.setTag(null);
-          clear.setText(R.string.clear_learning);
+          clear.setText(title);
         };
     clear.setOnClickListener(
         v -> {
@@ -137,12 +150,11 @@ public class Setup extends Activity {
             clear.setText(R.string.confirm_clear);
             clear.postDelayed(cancel, 3500);
           } else {
-            CorrectionMemory.clear(c);
+            action.run();
             cancel.run();
           }
         });
     box.addView(clear, -1, dp(c, 48));
-    return box;
   }
 
   void action(String title, Runnable task) {

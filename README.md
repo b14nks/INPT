@@ -4,6 +4,12 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.7.0
+
+**Learn new words** is separate from **Learn corrections** and starts off. Type an unfamiliar word and keep it three times, using Space or choosing your spelling in the suggestion bar. Undoing an automatic correction after Space counts as keeping your original spelling. INPT uses the word in completions, autocorrect and swipe matching. It remembers an initial capital when most of the first nine examples have one. Three-letter words are available for completion and swiping, with automatic typo replacement limited to longer words. This English keyboard supports words of 3–22 letters A–Z with an optional initial capital.
+
+INPT encrypts spellings and counts on this device using AES-GCM and an Android Keystore key, including words still below the three-use threshold. It stores up to 256 entries. Turning learning off pauses both learning and use. Tap **Clear personal dictionary** twice to erase all entries. Passwords, email address and URL fields, editors with suggestions disabled and editors requesting no personalized learning skip this dictionary. Ordinary text fields can contain sensitive words too.
+
 ## Version 1.6.0
 
 **Learn corrections** also remembers swipe choices. Select the same alternative twice for swipes with the same top guess and set of alternatives. INPT promotes that word the next time those candidates appear. Picking a different alternative cancels the preference. Swipe learning works with typed autocorrect off. It shares the same opt-in, privacy exclusions, storage limit and clear button as typed corrections. No gesture paths are saved.
@@ -53,9 +59,9 @@ INPT includes 20 [KRNL](https://github.com/b14nks/KRNL) themes and a redesigned 
 
 Build the test APK using the instructions below. Install `INPT.apk`, open INPT, enable it in Android settings, then choose it from the keyboard picker. Long-press Space to switch keyboards. Double-tap Shift for caps lock.
 
-Try typing teh then a space. Backspace immediately restores the original spelling. Swipe from H through O and M to E. Tap an alternative in the strip to replace the guess. Swipe recognition is based on spatial matching with a fixed vocabulary. Corrections and completions use English word frequencies and common typo rules. Next-word hints use a few canned phrases. No cloud prediction or personal dictionary. Android password fields use plain key entry.
+Try typing teh then a space. Backspace immediately restores the original spelling. Swipe from H through O and M to E. Tap an alternative in the strip to replace the guess. Swipe recognition matches the gesture against bundled words and any enabled personal dictionary. Corrections and completions use English word frequencies and common typo rules. Next-word hints use a few canned phrases. All predictions run locally. Android password fields use plain key entry.
 
-The only requested permission is vibration. The keyboard keeps recent typing in memory while editing and stores only preferences. Android shows a standard warning for third-party keyboards. Use a non-sensitive test field when evaluating the app.
+The only requested permission is vibration. The keyboard keeps recent typing in memory while editing. The two optional learning settings can save correction preferences and encrypted personal words. Clear each separately in typing settings. Android shows a standard warning for third-party keyboards. Use a non-sensitive test field when evaluating the app.
 
 ## Build on Windows
 
@@ -89,6 +95,6 @@ Use a dedicated Android 15 emulator with a 720 × 1520 display at 320 dpi, gestu
 ./tests/emulator.ps1 -Serial emulator-5574 -Adb 'C:/Android/platform-tools/adb.exe'
 ```
 
-The learning test clears learned choices. The script installs a separate test fixture, types synthetic text, checks corrections, undo, protected fields, Shift, gestures and all 20 theme backgrounds, then returns the theme to Auto and removes the fixture. The tests use fixed screen coordinates for swipe gestures and theme samples. They do not assess physical haptics or every Android editor.
+Learning tests clear learned choices and the personal dictionary. The script installs a separate test fixture, types synthetic text, checks corrections, undo, protected fields, Shift, gestures and all 20 theme backgrounds, then returns the theme to Auto and removes the fixture. The tests use fixed screen coordinates for swipe gestures and theme samples. They do not assess physical haptics or every Android editor.
 
 English frequencies from https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell/frequency_dictionary_en_82_765.txt with license in assets/LICENSE.txt.
