@@ -4,6 +4,10 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.8.3
+
+The INPT icon now uses Signal Red (#ED171F) for the arrow. The monochrome mask and keyboard themes are unchanged.
+
 ## Version 1.8.2
 
 If the saved theme is missing or invalid, INPT and its theme picker now use **Auto**. Auto follows Android with Monochrome in dark mode and Paper in light mode. A theme you selected stays selected when Android changes modes.
