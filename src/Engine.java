@@ -24,7 +24,7 @@ final class Engine {
       }
   }
 
-  static final int SAMPLES = 24,
+  static final int SAMPLES = 36,
       MAX_WORD = 22,
       MAX_PREFIX = 5,
       MAX_CHOICES = 3,
@@ -202,8 +202,8 @@ final class Engine {
       while (i + 1 < word.length() && word.charAt(i + 1) == word.charAt(i)) i++;
       int next = word.charAt(Math.min(word.length() - 1, i + 1)) - 'a';
       for (int step = -1; step <= 1; step++) {
-        float back = step == -1 ? .27f : step == 0 ? .08f : 0,
-            forward = step == 1 ? .27f : step == 0 ? .08f : 0;
+        float back = step == -1 ? .24f : step == 0 ? .055f : 0,
+            forward = step == 1 ? .24f : step == 0 ? .055f : 0;
         path[size++] = X[key] + back * (X[prev] - X[key]) + forward * (X[next] - X[key]);
         path[size++] = Y[key] + back * (Y[prev] - Y[key]) + forward * (Y[next] - Y[key]);
       }
@@ -219,7 +219,7 @@ final class Engine {
     costs[0] = 0;
     for (int i = 1; i <= SAMPLES; i++) {
       int row = (i % 2) * width, prev = width - row;
-      int first = Math.max(1, i - 3), last = Math.min(SAMPLES, i + 3);
+      int first = Math.max(1, i - 4), last = Math.min(SAMPLES, i + 4);
       costs[row + first - 1] = Float.POSITIVE_INFINITY;
       for (int j = first; j <= last; j++) {
         float d = sq(trace[2 * i - 2] - model[2 * j - 2]) + sq(trace[2 * i - 1] - model[2 * j - 1]);
@@ -228,7 +228,7 @@ final class Engine {
         if (i > 1 && j > 1 && i < SAMPLES && j < SAMPLES) {
           float x = trace[2 * i] - trace[2 * i - 4], y = trace[2 * i + 1] - trace[2 * i - 3];
           float u = model[2 * j] - model[2 * j - 4], v = model[2 * j + 1] - model[2 * j - 3];
-          d += .46f * (sq(x - u) + sq(y - v)) / (.12f + x * x + y * y + u * u + v * v);
+          d += .32f * (sq(x - u) + sq(y - v)) / (.065f + x * x + y * y + u * u + v * v);
         }
         float diagonal = costs[prev + j - 1];
         float shift = Math.min(costs[prev + j], costs[row + j - 1]) + .026f;
@@ -289,8 +289,8 @@ final class Engine {
           .10f * Math.min(.18f, peak)
               + e.cost
               + loopPenalty
-              + .043f * endpoints
-              + (lengthError < 0 ? .85f : .34f) * sq(lengthError)
+              + .032f * endpoints
+              + (lengthError < 0 ? .65f : .18f) * sq(lengthError)
               + fit;
       for (int j = 0; j < MAX_CHOICES; j++)
         if (score < best[j]) {

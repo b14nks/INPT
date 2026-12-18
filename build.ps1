@@ -21,7 +21,7 @@ New-Item -ItemType Directory "$out/classes","$out/tests","$out/generated" | Out-
 Invoke-BuildStep aapt package -m -f -M AndroidManifest.xml -A assets -S res -I $platform -J "$out/generated" -F "$out/base.apk"
 $sources=(Get-ChildItem src/*.java).FullName
 Invoke-BuildStep javac -encoding UTF-8 --release 8 -classpath $platform -d "$out/classes" "$out/generated/dev/quietkeys/input/R.java" @sources
-Invoke-BuildStep javac -encoding UTF-8 --release 8 -classpath "$out/classes" -d "$out/tests" tests/EngineTest.java
+Invoke-BuildStep javac -encoding UTF-8 --release 8 -classpath "$out/classes" -d "$out/tests" tests/EngineTest.java tests/InputBenchmark.java
 Invoke-BuildStep java -cp "$out/classes;$out/tests" dev.quietkeys.input.EngineTest
 Invoke-BuildStep jar cf "$out/code.jar" -C "$out/classes" .
 Invoke-BuildStep d8.bat --min-api 26 --lib $platform --output $out "$out/code.jar"

@@ -7,9 +7,10 @@ import java.util.Map;
 
 // All indexes are derived from the bundled dictionary. No history or user identifiers.
 final class Autocorrect {
-  private static final int TWO_EDIT_LIMIT = 20000;
+  private static final int TWO_EDIT_LIMIT = 40000;
   private static final int MIN_TWO_EDIT_LENGTH = 7;
-  private static final double SHORT_LEAD = .25, LONG_LEAD = .235;
+  private static final double DOUBLE_TAP_COST = .09;
+  private static final double SHORT_LEAD = .30, LONG_LEAD = .25;
   private final Map<String, Integer> ranks;
   Map<String, String> personal = java.util.Collections.emptyMap();
   private final Map<String, String> common = new HashMap<>();
@@ -115,7 +116,11 @@ final class Autocorrect {
       if (i < n) {
         boolean duplicate = i + 1 < n && w.charAt(i) == w.charAt(i + 1);
         if (i == 0 || w.charAt(i) != w.charAt(i - 1))
-          offer(result, left + right.substring(1), duplicate ? .09 : .88, duplicate || n >= 5);
+          offer(
+              result,
+              left + right.substring(1),
+              duplicate ? DOUBLE_TAP_COST : .88,
+              duplicate || n >= 5);
       }
       for (char c = 'a'; c <= 'z'; c++) {
         if (i > 0 && c == w.charAt(i - 1)) continue;
@@ -169,6 +174,12 @@ final class Autocorrect {
     }
     double score = penalty + frequencyCost(rank);
     int limit = word.length() <= 4 ? 5000 : word.length() <= 6 ? 16000 : 40000;
+    // A swap or accidental repeat is strong evidence even for less common words.
+    // Penalize those candidates slightly so they still need an unambiguous lead.
+    if (word.length() >= 5 && penalty <= DOUBLE_TAP_COST && rank > limit) {
+      limit = 40000;
+      score += .15;
+    }
     r.offer(word, score, safe && rank <= limit);
   }
 
@@ -187,7 +198,12 @@ final class Autocorrect {
       int row = i % 3 * stride, prev = (i + 2) % 3 * stride, prev2 = (i + 1) % 3 * stride;
       costs[row] = 9 * i;
       int minimum = costs[row];
-      for (int j = 1; j <= b.length(); j++) {
+      // Two edits cannot shift a prefix by more than two characters. Fence
+      // the reused rows so values from a previous candidate cannot leak in.
+      int first = Math.max(1, i - 2), last = Math.min(b.length(), i + 2);
+      if (first > 1) costs[row + first - 1] = 21;
+      if (last < b.length()) costs[row + last + 1] = 21;
+      for (int j = first; j <= last; j++) {
         int best = Math.min(costs[prev + j] + 9, costs[row + j - 1] + 8);
         best = Math.min(best, costs[prev + j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 10));
         if (i > 1

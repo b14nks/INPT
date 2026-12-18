@@ -77,7 +77,8 @@ public final class InputBenchmark {
     int offset = (fresh ? 8000 : corrections ? 4000 : 0) + (hold ? 2000 : 0);
     // Reserve the last common words and a separate slice of less frequent words.
     boolean mixed = hold && args.length > 1 && args[1].equals("mixed");
-    if (mixed) {
+    boolean extended = args.length > 1 && args[1].equals("extended");
+    if (mixed || extended) {
       List<String> rare = new ArrayList<>();
       for (String w : e.ranks.keySet()) {
         int rank = e.ranks.get(w);
@@ -85,16 +86,25 @@ public final class InputBenchmark {
       }
       Collections.sort(rare);
       Collections.shuffle(rare, new Random(30721));
-      words = new ArrayList<>(words.subList(12000, words.size()));
-      words.addAll(rare.subList(4000, 4000 + 2500 - words.size()));
+      if (extended) {
+        // Balance common and less frequent words, with disjoint tuning and evaluation sets.
+        int start = hold ? 9000 : 7000;
+        words = new ArrayList<>(words.subList(start, start + 1000));
+        words.addAll(rare.subList(start, start + 1000));
+      } else {
+        words = new ArrayList<>(words.subList(12000, words.size()));
+        words.addAll(rare.subList(4000, 4000 + 2500 - words.size()));
+      }
     } else words = words.subList(offset, offset + 2000);
     Random r =
         new Random(
-            mixed
-                ? 8794
-                : fresh
-                    ? (hold ? 618 : 704)
-                    : corrections ? (hold ? 321 : 512) : (hold ? 972 : 371));
+            extended
+                ? (hold ? 18732 : 4261)
+                : mixed
+                    ? 8794
+                    : fresh
+                        ? (hold ? 618 : 704)
+                        : corrections ? (hold ? 321 : 512) : (hold ? 972 : 371));
     for (int op = 0; !corrections && op < 4; op++) {
       int first = 0, top = 0, miss = 0;
       long time = 0;

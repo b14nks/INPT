@@ -88,6 +88,14 @@ public class EngineTest {
       0.0f, 3.17f, 0.12f, 2.9f, 0.21f, 2.62f, 0.25f, 2.33f, 0.24f
     };
     check(engine.swipe(there).get(0).equals("there"), "Distinguish there from thee");
+    check(engine.correct("briads").equals("braids"), "Less common transposition");
+    check(engine.correct("bruuise").equals("bruise"), "Less common doubled key");
+    check(
+        engine.swipe(InputBenchmark.trace("morning", 3, new Random(10))).get(0).equals("morning"),
+        "Rounded morning vs mourning");
+    check(
+        engine.swipe(InputBenchmark.trace("today", 3, new Random(2))).get(0).equals("today"),
+        "Rounded today vs toasty");
     Random random = new Random(23);
     for (String word :
         "home hello world keyboard swipe park coffee morning tomorrow thanks there time friend today meeting"

@@ -4,6 +4,12 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.8.4
+
+Swipe matching samples each gesture at 36 positions to pick up smaller turns. Autocorrect considers more uncommon words for letter swaps, accidental repeats and two-error typos. It requires a clearer lead before changing a short word.
+
+Run `InputBenchmark holdout extended` with the same benchmark source for both engine versions to compare equal samples of common and less frequent words. The existing `holdout mixed` comparison remains available. Both use simulated input.
+
 ## Version 1.8.3
 
 The INPT icon now uses Signal Red (#ED171F) for the arrow. The monochrome mask and keyboard themes are unchanged.
