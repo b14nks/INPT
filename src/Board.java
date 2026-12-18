@@ -137,7 +137,16 @@ final class Board extends LinearLayout {
     return r;
   }
 
+  private ImageButton paste;
+
+  void updatePaste() {
+    if (paste == null) return;
+    paste.cancelLongPress();
+    paste.setVisibility(ime.hasClipboardText() ? VISIBLE : GONE);
+  }
+
   void build() {
+    paste = null;
     stop();
     clearSuggestions();
     removeAllViews();
@@ -177,13 +186,19 @@ final class Board extends LinearLayout {
         v.setOnClickListener(view -> ime.choose(index, v.getText().toString()));
         strip.addView(v, new LayoutParams(0, -1, 1));
       }
-      ImageButton paste = new ImageButton(ime);
+      paste = new ImageButton(ime);
       paste.setBackground(buttonBackground(0));
       paste.setPadding(0, 0, 0, 0);
       paste.setImageResource(R.drawable.ic_paste);
       paste.setColorFilter(accent(ime));
       paste.setContentDescription(ime.getString(R.string.paste));
       paste.setOnClickListener(v -> ime.paste());
+      paste.setOnLongClickListener(
+          v -> {
+            ime.clearClipboard();
+            return true;
+          });
+      updatePaste();
       strip.addView(paste, dp(ime, 48), -1);
     }
     TextView gear = button(settings ? ime.getString(R.string.done) : "⚙", settings ? 15 : 23, 0);

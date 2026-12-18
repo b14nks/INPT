@@ -4,6 +4,10 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.9.1
+
+The clipboard button beside the settings gear appears when Android reports text to paste. Tap to paste plain text at the cursor or replace a selection. Long-press to clear the system clipboard for all apps. On Android 8, INPT replaces the clip with empty text. While the keyboard is open, INPT checks text availability and only retrieves the contents when you tap Paste. It keeps no clipboard history and excludes pasted text from autocorrect and personal learning. The three suggestion slots remain available.
+
 ## Version 1.9.0
 
 - In supported text fields, common English phrases like “see you” suggest next words like “soon”. The last one or two words also help rank close swipe matches. This uses a small built-in phrase list and saves no phrase history.

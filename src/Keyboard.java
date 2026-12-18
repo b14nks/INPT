@@ -134,6 +134,10 @@ public class Keyboard extends InputMethodService {
   }
 
   private void endSession() {
+    if (clipboard != null) {
+      clipboard.removePrimaryClipChangedListener(clipChanged);
+      clipboard = null;
+    }
     clear();
     assist = false;
     privateEditor = true;
@@ -156,6 +160,10 @@ public class Keyboard extends InputMethodService {
 
   public void onStartInputView(EditorInfo e, boolean restarting) {
     super.onStartInputView(e, restarting);
+    if (clipboard == null) {
+      clipboard = getSystemService(ClipboardManager.class);
+      if (clipboard != null) clipboard.addPrimaryClipChangedListener(clipChanged);
+    }
     int type = e.inputType,
         kind = type & InputType.TYPE_MASK_CLASS,
         variation = type & InputType.TYPE_MASK_VARIATION;
@@ -258,11 +266,41 @@ public class Keyboard extends InputMethodService {
     board.suggest(out);
   }
 
+  private ClipboardManager clipboard;
+  private final ClipboardManager.OnPrimaryClipChangedListener clipChanged =
+      () -> {
+        if (board != null) board.updatePaste();
+      };
+
+  // hasPrimaryClip also accepts images and empty clips. Query only text availability.
+  @SuppressWarnings("deprecation")
+  boolean hasClipboardText() {
+    try {
+      return clipboard != null && clipboard.hasText();
+    } catch (SecurityException denied) {
+      return false;
+    }
+  }
+
+  void clearClipboard() {
+    if (!hasClipboardText()) {
+      board.updatePaste();
+      return;
+    }
+    try {
+      if (android.os.Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip();
+      else clipboard.setPrimaryClip(ClipData.newPlainText("", ""));
+      Toast.makeText(this, R.string.clip_cleared, Toast.LENGTH_SHORT).show();
+    } catch (SecurityException denied) {
+      Toast.makeText(this, R.string.clear_clip_failed, Toast.LENGTH_SHORT).show();
+    }
+    board.updatePaste();
+  }
+
   // Read only on an explicit tap. Never resolve content URIs or route pasted text through key().
   void paste() {
     InputConnection ic = getCurrentInputConnection();
     if (ic == null) return;
-    ClipboardManager clipboard = getSystemService(ClipboardManager.class);
     ClipData clip;
     try {
       clip = clipboard == null ? null : clipboard.getPrimaryClip();

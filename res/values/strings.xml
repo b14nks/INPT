@@ -9,6 +9,8 @@
     <string name="space">"English"</string>
     <string name="settings">"Typing settings"</string>
     <string name="paste">Paste</string>
+    <string name="clip_cleared">Clipboard cleared</string>
+    <string name="clear_clip_failed">Could not clear clipboard</string>
     <string name="no_clip_text">No text to paste</string>
     <string name="paste_failed">Could not paste here</string>
     <string name="height_label">"Key height"</string>

@@ -123,6 +123,31 @@ public class Runner extends Instrumentation {
                 .setPrimaryClip(android.content.ClipData.newPlainText("INPT test", text)));
   }
 
+  private void expectPaste(boolean visible) {
+    for (int i = 0; i < 24; i++) {
+      if ((find("Paste") != null) == visible) return;
+      SystemClock.sleep(100);
+    }
+    throw new AssertionError("Expected Paste visibility " + visible);
+  }
+
+  private void holdPaste() {
+    expectPaste(true);
+    android.graphics.Rect bounds = new android.graphics.Rect();
+    find("Paste").getBoundsInScreen(bounds);
+    long start = SystemClock.uptimeMillis();
+    for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+      MotionEvent event =
+          MotionEvent.obtain(
+              start, SystemClock.uptimeMillis(), action, bounds.centerX(), bounds.centerY(), 0);
+      event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+      ui.injectInputEvent(event, true);
+      event.recycle();
+      if (action == MotionEvent.ACTION_DOWN)
+        SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout() + 300);
+    }
+  }
+
   private void testPaste() {
     reset(TYPE_CLASS_TEXT);
     type("teh");
@@ -134,9 +159,16 @@ public class Runner extends Instrumentation {
     click("Paste");
     expect("Paste replaces selection", "teh fresh");
     copy("");
-    click("Paste");
-    expect("Empty paste preserves text", "teh fresh");
+    expectPaste(false);
+    expect("Empty clip hides Paste", "teh fresh");
+    copy("clear me");
+    holdPaste();
+    expectPaste(false);
+    if (fields.getSystemService(android.content.ClipboardManager.class).hasPrimaryClip())
+      throw new AssertionError("Clipboard still populated");
+    expect("Long press clears without pasting", "teh fresh");
     reset(TYPE_CLASS_TEXT);
+    expectPaste(false);
     copy("Zevora");
     for (int i = 0; i < 3; i++) {
       click("Paste");
@@ -630,6 +662,7 @@ public class Runner extends Instrumentation {
       testLearning();
 
       reset(TYPE_CLASS_TEXT);
+      copy("Theme test");
       String[] names = {
         "Frutiger Aero",
         "Paper",
