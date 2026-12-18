@@ -41,7 +41,14 @@ final class Engine {
   private final Autocorrect autocorrect = new Autocorrect(ranks);
 
   private Map<String, String> personal = Collections.emptyMap();
-  private final List<Entry> learnedEntries = new ArrayList<>();
+  private final Map<String, Entry> learnedEntries = new HashMap<>();
+  // Cache only dictionary templates, never gestures or personal words.
+  private final Map<String, float[]> curves =
+      new java.util.LinkedHashMap<String, float[]>(128, .75f, true) {
+        protected boolean removeEldestEntry(Map.Entry<String, float[]> e) {
+          return size() > 256;
+        }
+      };
 
   private List<Entry> bucketFor(String w) {
     return buckets.get(LETTERS * (w.charAt(0) - 'a') + w.charAt(w.length() - 1) - 'a');
@@ -49,14 +56,20 @@ final class Engine {
 
   void usePersonalWords(Map<String, String> words) {
     if (personal == words) return;
-    for (Entry entry : learnedEntries) bucketFor(entry.word).remove(entry);
-    learnedEntries.clear();
+    learnedEntries
+        .values()
+        .removeIf(
+            entry -> {
+              if (words.containsKey(entry.word)) return false;
+              bucketFor(entry.word).remove(entry);
+              return true;
+            });
     personal = words;
     autocorrect.personal = words;
     for (String w : words.keySet()) {
-      if (ranks.containsKey(w)) continue;
+      if (ranks.containsKey(w) || learnedEntries.containsKey(w)) continue;
       Entry entry = new Entry(w, 120);
-      learnedEntries.add(entry);
+      learnedEntries.put(w, entry);
       bucketFor(w).add(entry);
     }
   }
@@ -162,10 +175,14 @@ final class Engine {
   }
 
   List<String> swipe(float[] points, int length) {
+    return swipe(points, length, Collections.emptyList());
+  }
+
+  List<String> swipe(float[] points, int length, List<String> expected) {
     if (length < 4 || length > points.length || length % 2 != 0) return Collections.emptyList();
     float[] trace = sample(points, length);
     try {
-      return rank(trace, hasLoop(points, length), length(points, length));
+      return rank(trace, hasLoop(points, length), length(points, length), expected);
     } finally {
       Arrays.fill(trace, 0f);
     }
@@ -239,7 +256,7 @@ final class Engine {
     return costs[(SAMPLES % 2) * width + SAMPLES] / SAMPLES;
   }
 
-  private List<String> rank(float[] trace, boolean loop, float travel) {
+  private List<String> rank(float[] trace, boolean loop, float travel, List<String> expected) {
     Entry[] shortlist = new Entry[SHORTLIST];
     float[] rough = new float[SHORTLIST];
     Arrays.fill(rough, MAX_SCORE);
@@ -276,7 +293,16 @@ final class Engine {
       float lengthError = (e.pathLength - travel) / Math.max(4, travel);
       float fit = aligned(trace, e.shape, costs);
       if (lengthError > .04f && e.word.length() > 2)
-        fit = Math.min(fit, aligned(trace, rounded(e.word), costs) + .012f);
+        fit =
+            Math.min(
+                fit,
+                aligned(
+                        trace,
+                        learnedEntries.containsKey(e.word)
+                            ? rounded(e.word)
+                            : curves.computeIfAbsent(e.word, Engine::rounded),
+                        costs)
+                    + .012f);
       // Keep short distinguishing turns on precise traces. Cap this term so
       // a single missed corner won't dominate a rounded gesture.
       float peak = 0;
@@ -291,7 +317,8 @@ final class Engine {
               + loopPenalty
               + .032f * endpoints
               + (lengthError < 0 ? .65f : .18f) * sq(lengthError)
-              + fit;
+              + fit
+              - Phrases.bonus(expected, e.word);
       for (int j = 0; j < MAX_CHOICES; j++)
         if (score < best[j]) {
           for (int k = MAX_CHOICES - 1; k > j; k--) {
@@ -338,7 +365,7 @@ final class Engine {
     if (group != null)
       for (String choice : group) {
         if (out.size() == MAX_CHOICES) break;
-        if (choice.startsWith(w) && !out.contains(choice)) out.add(choice);
+        if (choice.startsWith(w) && !out.contains(display(choice))) out.add(display(choice));
       }
     return out;
   }

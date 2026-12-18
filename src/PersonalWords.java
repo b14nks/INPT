@@ -31,7 +31,7 @@ final class PersonalWords {
   static final String ENABLED = "personal_words";
   private static final String ALIAS = "inpt.words.v1";
   private static final String DATA = "encrypted";
-  private static final int LIMIT = 256;
+  static final int LIMIT = 2000;
   private static final ExecutorService worker = Executors.newSingleThreadExecutor();
   private static volatile Map<String, String> active = Collections.emptyMap();
   private static volatile int generation;
@@ -60,49 +60,115 @@ final class PersonalWords {
   }
 
   private static void submit(Context c, String word) {
+    submit(c, word, null, null, null);
+  }
+
+  // Negative values encode exact manual capitalization. Older positive counts
+  // retain their existing format in the same encrypted store.
+  private static int manual(String value) {
+    int mask = 0;
+    for (int i = 0; i < value.length(); i++)
+      if (Character.isUpperCase(value.charAt(i))) mask |= 1 << i;
+    return ~mask;
+  }
+
+  private static String display(String word, int value) {
+    if (value < 0) {
+      char[] letters = word.toCharArray();
+      for (int i = 0; i < letters.length; i++)
+        if (((~value) & (1 << i)) != 0) letters[i] = Character.toUpperCase(letters[i]);
+      return new String(letters);
+    }
+    int total = value & 15;
+    if (total < 3) return null;
+    return 2 * (value >> 4) > total ? Capitalization.casing("A", word) : word;
+  }
+
+  private static boolean room() {
+    if (counts.size() < LIMIT) return true;
+    String victim = null;
+    int min = 3;
+    for (Map.Entry<String, Integer> e : counts.entrySet()) {
+      int n = e.getValue() & 15;
+      if (e.getValue() >= 0 && n < min) {
+        victim = e.getKey();
+        min = n;
+      }
+    }
+    if (victim == null) return false;
+    counts.remove(victim);
+    return true;
+  }
+
+  interface Callback {
+    void result(Map<String, String> words, int error);
+  }
+
+  static void manage(Context c, String old, String value, Callback callback) {
+    submit(c, null, old, value, callback);
+  }
+
+  private static void submit(Context c, String word, String old, String value, Callback callback) {
     Context app = c.getApplicationContext();
     int epoch = generation;
     worker.execute(
         () -> {
-          if (epoch != generation || !Setup.prefs(app).getBoolean(ENABLED, false)) return;
+          if (epoch != generation) return;
+          boolean enabled = Setup.prefs(app).getBoolean(ENABLED, false);
+          if (callback == null && !enabled) return;
           try {
-            boolean changed = !loaded;
+            boolean changed = !loaded || callback != null;
+            int error = 0;
             if (!loaded) load(app);
+            if (callback != null && (old != null || value != null)) {
+              String from = old == null ? null : old.toLowerCase(Locale.US);
+              String to = value == null ? null : value.toLowerCase(Locale.US);
+              if (to != null && !value.matches("[a-zA-Z]{2,22}")) error = R.string.invalid_word;
+              else if (to != null
+                  && !to.equals(from)
+                  && counts.containsKey(to)
+                  && display(to, counts.get(to)) != null) error = R.string.duplicate_word;
+              else if (from == null && !counts.containsKey(to) && !room())
+                error = R.string.dictionary_full;
+              else {
+                if (from != null) counts.remove(from);
+                if (to != null) counts.put(to, manual(value));
+                save(app);
+              }
+            }
             if (word != null) {
               String w = word.toLowerCase(Locale.US);
               int previous = counts.getOrDefault(w, 0);
               // Low nibble counts uses, high nibble counts initial capitals.
-              if ((previous & 15) >= 9) return;
-              if (previous == 0 && counts.size() >= LIMIT) {
-                String victim = counts.keySet().iterator().next();
-                int min = counts.get(victim) & 15;
-                for (Map.Entry<String, Integer> e : counts.entrySet()) {
-                  int n = e.getValue() & 15;
-                  if (n < min) {
-                    victim = e.getKey();
-                    min = n;
-                  }
-                }
-                if (min >= 3) return;
-                counts.remove(victim);
-              }
+              if (previous < 0 || (previous & 15) >= 9) return;
+              if (previous == 0 && !room()) return;
               int next = previous + 1 + (Character.isUpperCase(word.charAt(0)) ? 16 : 0);
               counts.put(w, next);
               save(app);
-              changed = true;
+              changed = changed || (next & 15) >= 3;
             }
             if (changed) {
               Map<String, String> snapshot = new LinkedHashMap<>();
               for (Map.Entry<String, Integer> e : counts.entrySet()) {
-                int total = e.getValue() & 15;
-                if (total < 3) continue;
-                String w = e.getKey();
-                snapshot.put(
-                    w, 2 * (e.getValue() >> 4) > total ? Capitalization.casing("A", w) : w);
+                String spelling = display(e.getKey(), e.getValue());
+                if (spelling != null) snapshot.put(e.getKey(), spelling);
               }
               synchronized (PersonalWords.class) {
-                if (epoch == generation && !active.equals(snapshot))
+                if (epoch == generation && enabled && !active.equals(snapshot))
                   active = Collections.unmodifiableMap(snapshot);
+              }
+              if (callback != null) {
+                int message = error;
+                new Handler(Looper.getMainLooper())
+                    .post(
+                        () -> {
+                          if (epoch == generation) callback.result(snapshot, message);
+                        });
+              }
+              if (!enabled) {
+                counts.clear();
+                key = null;
+                loaded = false;
               }
             }
           } catch (GeneralSecurityException
@@ -116,6 +182,7 @@ final class PersonalWords {
                     () -> {
                       if (epoch != generation) return;
                       active = Collections.emptyMap();
+                      if (callback != null) callback.result(active, R.string.words_error);
                       Setup.prefs(app).edit().putBoolean(ENABLED, false).apply();
                       Toast.makeText(app, R.string.words_error, Toast.LENGTH_LONG).show();
                     });

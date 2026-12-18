@@ -31,7 +31,23 @@ public class EngineTest {
       throw new AssertionError("Empty dictionary accepted");
     } catch (java.io.IOException expected) {
     }
+    check(Phrases.predict("See you ").get(0).equals("soon"), "Two-word prediction");
+    check(Phrases.predict("on my ").get(0).equals("way"), "On my way");
+    check(Phrases.predict("How are ").get(0).equals("you"), "How are you");
+    check(Phrases.predict("I love ").get(0).equals("you"), "I love you");
+    check(Phrases.predict("someone@you ").get(0).equals("I"), "Ignore identifiers");
     Engine engine = new Engine(new FileInputStream("assets/english.txt"));
+    Random contextNoise = new Random(4);
+    int recovered = 0;
+    for (int i = 0; i < 24; i++) {
+      float[] trace = InputBenchmark.trace("way", i % 4, contextNoise);
+      List<String> plain = engine.swipe(trace);
+      List<String> contextual = engine.swipe(trace, trace.length, Phrases.predict("on my "));
+      boolean hit = !contextual.isEmpty() && contextual.get(0).equals("way");
+      if (!plain.isEmpty() && plain.get(0).equals("way")) check(hit, "Context lost correct match");
+      else if (hit) recovered++;
+    }
+    check(recovered > 0, "Context should help on my way");
     System.out.println(engine.ranks.size() + " English entries");
     check(engine.ranks.size() > 60000, "Missing dictionary");
     for (String pair :

@@ -95,7 +95,7 @@ final class Autocorrect {
     Result result = new Result(w);
     int n = w.length();
     if (n < 1 || n > Engine.MAX_WORD || !Engine.letters(w)) return result;
-    if (personal.containsKey(w) && !ranks.containsKey(w)) {
+    if (personal.containsKey(w)) {
       result.automatic = personal.get(w);
       result.options[0] = result.automatic;
       return result;
@@ -167,7 +167,7 @@ final class Autocorrect {
 
   private void offer(Result r, String word, double penalty, boolean safe) {
     Integer rank = ranks.get(word);
-    if (rank == null) {
+    if (rank == null || personal.containsKey(word)) {
       String name = personal.get(word);
       if (name != null) r.offer(name, penalty + frequencyCost(120), safe && word.length() >= 4);
       return;

@@ -81,6 +81,11 @@ public class Setup extends Activity {
     s.setOnCheckedChangeListener(
         (v, on) -> {
           p.edit().putBoolean(id, on).apply();
+          if (!on && "adaptive".equals(id)) {
+            c.getSharedPreferences("tap_bias", 0).edit().clear().apply();
+            if (c instanceof Keyboard && ((Keyboard) c).board != null)
+              ((Keyboard) c).board.resetBias();
+          }
           if (on && CorrectionMemory.ENABLED.equals(id)) CorrectionMemory.prepare(c);
           if (PersonalWords.ENABLED.equals(id)) {
             if (on) PersonalWords.prepare(c);
@@ -98,7 +103,25 @@ public class Setup extends Activity {
     toggle(box, "correct", R.string.correct, true);
     toggle(box, CorrectionMemory.ENABLED, R.string.learning, false);
     toggle(box, PersonalWords.ENABLED, R.string.words, false);
+    toggle(box, "adaptive", R.string.adaptive, false);
+    toggle(box, "period", R.string.double_space, false);
     toggle(box, "buzz", R.string.buzz, false);
+    Button manage = new Button(c);
+    manage.setText(R.string.manage);
+    manage.setAllCaps(false);
+    manage.setTextColor(accent(c));
+    manage.setBackground(rounded(Look.current(c).panel, dp(c, Look.current(c).radius)));
+    manage.setOnClickListener(
+        v -> {
+          Intent intent = new Intent(c, DictionaryActivity.class);
+          if (!(c instanceof Activity))
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                    | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+          c.startActivity(intent);
+        });
+    box.addView(manage, -1, dp(c, 48));
     TextView h = label(c, c.getString(R.string.height, p.getInt("height", 56)), 15);
     box.addView(h, -1, dp(c, 32));
     SeekBar bar = new SeekBar(c);
@@ -120,6 +143,7 @@ public class Setup extends Activity {
     bar.setThumbTintList(android.content.res.ColorStateList.valueOf(accent(c)));
     bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent(c)));
     box.addView(bar, -1, dp(c, 42));
+    box.addView(label(c, c.getString(R.string.gestures), 14), -1, -2);
     TextView info = label(c, c.getString(R.string.learn_info), 14);
     info.setPadding(0, dp(c, 10), 0, dp(c, 8));
     box.addView(info, -1, -2);

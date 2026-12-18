@@ -42,6 +42,13 @@ final class Board extends LinearLayout {
   int count, height, top;
   boolean settings, tracking, dragging, repeating;
   TextView shift;
+  private boolean longSpace;
+  private final TapBias bias = new TapBias();
+
+  void resetBias() {
+    bias.reset();
+  }
+
   Look look;
   boolean aero;
 
@@ -259,6 +266,7 @@ final class Board extends LinearLayout {
       v.setTextColor(look.muted);
       v.setOnLongClickListener(
           view -> {
+            longSpace = true;
             ime.getSystemService(android.view.inputmethod.InputMethodManager.class)
                 .showInputMethodPicker();
             return true;
@@ -271,17 +279,72 @@ final class Board extends LinearLayout {
           if (!del || !repeating) ime.key(k);
           repeating = false;
         });
-    if (del)
+    if (space || del) v.setOnTouchListener(new EditGesture(space));
+    else if (!ime.symbols && k.length() == 1 && Character.isLetter(k.charAt(0))) {
       v.setOnTouchListener(
           (view, e) -> {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-              repeating = false;
-              postDelayed(repeat, REPEAT_DELAY_MS);
-            } else if (e.getActionMasked() == MotionEvent.ACTION_UP
-                || e.getActionMasked() == MotionEvent.ACTION_CANCEL) removeCallbacks(repeat);
-            return false;
+            if (e.getActionMasked() != MotionEvent.ACTION_UP
+                || !view.isPressed()
+                || !ime.adaptive()
+                || e.getPointerCount() != 1) return false;
+            float offset = e.getX() / view.getWidth() - .5f;
+            int step = bias.tap(ime, offset);
+            if (step == 0) return false;
+            String rowLetters = Engine.ROWS[(int) Engine.Y[k.charAt(0) - 'a']];
+            int target = rowLetters.indexOf(k) + step;
+            if (target < 0 || target >= rowLetters.length()) return false;
+            view.setPressed(false);
+            ime.key(rowLetters.substring(target, target + 1));
+            return true;
           });
+    }
     row.addView(v, new LayoutParams(0, -1, weight));
+  }
+
+  private final class EditGesture implements View.OnTouchListener {
+    final boolean space;
+    float start, y;
+    int steps;
+    boolean moving, canceled;
+
+    EditGesture(boolean space) {
+      this.space = space;
+    }
+
+    public boolean onTouch(View v, MotionEvent e) {
+      int action = e.getActionMasked();
+      if (action == MotionEvent.ACTION_DOWN) {
+        longSpace = repeating = moving = canceled = false;
+        start = e.getX();
+        y = e.getY();
+        steps = 0;
+        if (!space) postDelayed(repeat, REPEAT_DELAY_MS);
+        return false;
+      }
+      if (action == MotionEvent.ACTION_CANCEL) {
+        removeCallbacks(repeat);
+        return false;
+      }
+      float dx = e.getX() - start;
+      if (action == MotionEvent.ACTION_UP) removeCallbacks(repeat);
+      if (longSpace || repeating || (!space && !ime.assist)) return false;
+      if (e.getPointerCount() > 1 || Math.abs(e.getY() - y) > dp(ime, 36)) canceled = true;
+      if (canceled || moving || (space ? Math.abs(dx) >= dp(ime, 14) : dx <= -dp(ime, 30))) {
+        moving = true;
+        v.cancelLongPress();
+        v.setPressed(false);
+        removeCallbacks(repeat);
+        if (!canceled) {
+          if (space) {
+            int next = (int) (dx / dp(ime, 14));
+            if (steps != next) ime.moveCursor(next - steps);
+            steps = next;
+          } else if (action == MotionEvent.ACTION_UP && dx <= -dp(ime, 30)) ime.deleteWord();
+        }
+        return true;
+      }
+      return false;
+    }
   }
 
   void labels() {

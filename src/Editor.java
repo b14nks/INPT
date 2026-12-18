@@ -12,6 +12,15 @@ import android.view.inputmethod.SurroundingText;
  * replacement.
  */
 final class Editor {
+  static String lastWord(String left) {
+    int i = left.length();
+    while (i > 0 && (left.charAt(i - 1) == ' ' || left.charAt(i - 1) == '\t')) i--;
+    while (i > 0 && !Character.isWhitespace(left.charAt(i - 1))) i--;
+    // Don't cut a long token in half or cross a newline.
+    if (i == 0 && left.length() == 128) return "";
+    return left.substring(i);
+  }
+
   static boolean matches(InputConnection ic, String suffix) {
     if (suffix.isEmpty() || !TextUtils.isEmpty(ic.getSelectedText(0))) return false;
     CharSequence before = ic.getTextBeforeCursor(suffix.length(), 0);

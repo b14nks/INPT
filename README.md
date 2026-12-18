@@ -4,6 +4,15 @@
 
 An offline English (US) keyboard for Android 8 and newer. Swipe to type, tap a suggestion, or press Backspace to undo an automatic correction. Adjust key height, vibration, swipe typing and autocorrect from the keyboard's gear menu.
 
+## Version 1.9.0
+
+- In supported text fields, common English phrases like “see you” suggest next words like “soon”. The last one or two words also help rank close swipe matches. This uses a small built-in phrase list and saves no phrase history.
+- In **Typing settings → Personal dictionary**, add, search, edit or forget words. Manual entries preserve spelling and capitalization, including INPT and GrapheneOS. Use 2–22 English letters. Enable **Learn new words** to use the encrypted dictionary for typing and swiping. It holds up to 2,000 entries, including words still being learned.
+- Drag Space horizontally to move the cursor. Hold it still to switch keyboards. In assisted fields, swipe left from Backspace and release to delete the previous word.
+- INPT removes extra spaces after words and before punctuation. Turn on **Double-space for period** to end a sentence with two quick taps of Space.
+- **Adaptive taps** is off by default. It uses the average horizontal offset of taps in each orientation to adjust letters near key boundaries. Turning it off clears the offsets. Password fields and fields that opt out of personalization skip this adjustment.
+- Swipe matching reuses up to 256 rounded paths from the bundled dictionary. The cache excludes personal entries and user gestures.
+
 ## Version 1.8.4
 
 Swipe matching samples each gesture at 36 positions to pick up smaller turns. Autocorrect considers more uncommon words for letter swaps, accidental repeats and two-error typos. It requires a clearer lead before changing a short word.
@@ -32,7 +41,7 @@ Tap the clipboard beside the settings gear to paste plain text at the cursor or 
 
 **Learn new words** is separate from **Learn corrections** and starts off. Type an unfamiliar word and keep it three times, using Space or choosing your spelling in the suggestion bar. Undoing an automatic correction after Space counts as keeping your original spelling. INPT uses the word in completions, autocorrect and swipe matching. It remembers an initial capital when most of the first nine examples have one. Three-letter words are available for completion and swiping, with automatic typo replacement limited to longer words. This English keyboard supports words of 3–22 letters A–Z with an optional initial capital.
 
-INPT encrypts spellings and counts on this device using AES-GCM and an Android Keystore key, including words still below the three-use threshold. It stores up to 256 entries. Turning learning off pauses both learning and use. Tap **Clear personal dictionary** twice to erase all entries. Passwords, email address and URL fields, editors with suggestions disabled and editors requesting no personalized learning skip this dictionary. Ordinary text fields can contain sensitive words too.
+INPT encrypts spellings and counts on this device using AES-GCM and an Android Keystore key, including words still below the three-use threshold. Before version 1.9.0 it stored up to 256 entries. Turning learning off pauses both learning and use. Tap **Clear personal dictionary** twice to erase all entries. Passwords, email address and URL fields, editors with suggestions disabled and editors requesting no personalized learning skip this dictionary. Ordinary text fields can contain sensitive words too.
 
 ## Version 1.6.0
 
@@ -85,7 +94,7 @@ Build the test APK using the instructions below. Install `INPT.apk`, open INPT, 
 
 Try typing teh then a space. Backspace immediately restores the original spelling. Swipe from H through O and M to E. Tap an alternative in the strip to replace the guess. Swipe recognition matches the gesture against bundled words and any enabled personal dictionary. Corrections and completions use English word frequencies and common typo rules. Next-word hints use a few canned phrases. All predictions run locally. Android password fields use plain key entry.
 
-The only requested permission is vibration. The keyboard keeps recent typing in memory while editing. The two optional learning settings can save correction preferences and encrypted personal words. Clear each separately in typing settings. Android shows a standard warning for third-party keyboards. Use a non-sensitive test field when evaluating the app.
+The only requested permission is vibration. The keyboard keeps recent typing in memory while editing. Optional learning can save correction preferences, encrypted personal words and average tap offsets. Clear each separately in typing settings. Android shows a standard warning for third-party keyboards. Use a non-sensitive test field when evaluating the app.
 
 ## Build on Windows
 

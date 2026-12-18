@@ -13,7 +13,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.Toast;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +63,37 @@ public class Keyboard extends InputMethodService {
   private List<String> swipeCandidates;
   private String swipeId;
   private boolean pendingDelete;
+  private boolean autoSpace;
+  private long spaceTime;
+
+  boolean adaptive() {
+    return assist && !privateEditor && prefs.getBoolean("adaptive", false);
+  }
+
+  void moveCursor(int delta) {
+    clear();
+    for (int i = 0; i < Math.abs(delta); i++)
+      sendDownUpKeyEvents(delta < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
+    pendingDelete = assist;
+    board.clearSuggestions();
+  }
+
+  void deleteWord() {
+    InputConnection ic = getCurrentInputConnection();
+    if (ic == null || !assist) return;
+    CharSequence selected = ic.getSelectedText(0);
+    if (selected != null && selected.length() > 0) {
+      ic.commitText("", 1);
+    } else {
+      CharSequence left = ic.getTextBeforeCursor(128, 0);
+      if (left == null) return;
+      String suffix = Editor.lastWord(left.toString());
+      if (suffix.isEmpty() || !Editor.replace(ic, suffix, "")) return;
+    }
+    clear();
+    updateDeleteCaps(ic);
+    refresh();
+  }
 
   public void onCreate() {
     super.onCreate();
@@ -185,6 +215,8 @@ public class Keyboard extends InputMethodService {
   }
 
   void clear() {
+    autoSpace = false;
+    spaceTime = 0;
     oversized = false;
     typed = original = replacement = swiped = "";
     alternatives = null;
@@ -205,22 +237,20 @@ public class Keyboard extends InputMethodService {
     }
   }
 
+  private List<String> predictions(InputConnection ic) {
+    return Phrases.predict(assist && ic != null ? ic.getTextBeforeCursor(48, 0) : null);
+  }
+
   void refresh() {
     syncWords();
     if (board == null || board.settings) return;
     List<String> out = new ArrayList<>();
     if (assist && !symbols && !oversized && engine != null) {
       if (alternatives != null) out.addAll(alternatives);
-      else if (!original.isEmpty()) out.addAll(Arrays.asList("↶ " + original, "the", "and"));
       else if (typed.isEmpty()) {
-        InputConnection ic = getCurrentInputConnection();
-        CharSequence prev = ic == null ? null : ic.getTextBeforeCursor(4, 0);
-        String s = prev == null ? "" : prev.toString().toLowerCase(Locale.US);
-        if (s.endsWith("the ")) out.addAll(Arrays.asList("park", "way", "time"));
-        else if (s.endsWith("see ")) out.addAll(Arrays.asList("me", "you", "it"));
-        else if (s.endsWith("you ")) out.addAll(Arrays.asList("are", "at", "can"));
-        else if (s.endsWith("on ")) out.addAll(Arrays.asList("my", "the", "it"));
-        else out.addAll(Arrays.asList("I", "the", "and"));
+        List<String> next = predictions(getCurrentInputConnection());
+        if (!original.isEmpty()) out.add("↶ " + original);
+        for (String suggestion : next) if (out.size() < 3) out.add(suggestion);
       } else
         for (String choice : engine.choices(typed.toLowerCase(Locale.US)))
           out.add(Capitalization.casing(typed, choice));
@@ -266,21 +296,22 @@ public class Keyboard extends InputMethodService {
       key("Delete");
       return;
     }
+    boolean inserted;
     if (!swiped.isEmpty()) {
-      if (Editor.replace(ic, swiped, word + " ")
-          && swipeId != null
-          && learning()
-          && !word.equals(alternatives.get(0))) {
+      inserted = Editor.replace(ic, swiped, word + " ");
+      if (inserted && swipeId != null && learning() && !word.equals(alternatives.get(0))) {
         CorrectionMemory.vote(this, swipeId, swipeCandidates.indexOf(word.toLowerCase(Locale.US)));
       }
     } else if (!typed.isEmpty()) {
       boolean eligible = (learnable(typed) || wordsEnabled()) && standalone(ic, typed);
-      if (Editor.replace(ic, typed, word + " ") && eligible) {
+      inserted = Editor.replace(ic, typed, word + " ");
+      if (inserted && eligible) {
         if (learnable(typed)) CorrectionMemory.record(this, engine, typed, word);
         if (word.equals(typed)) remember(typed);
       }
-    } else ic.commitText(caps.word(word) + " ", 1);
+    } else inserted = ic.commitText(caps.word(word) + " ", 1);
     clear();
+    autoSpace = inserted;
     lower();
     refresh();
   }
@@ -295,7 +326,7 @@ public class Keyboard extends InputMethodService {
     InputConnection ic = getCurrentInputConnection();
     if (ic == null) return;
     syncWords();
-    List<String> hits = engine.swipe(points, count);
+    List<String> hits = engine.swipe(points, count, predictions(ic));
     if (hits.isEmpty()) return;
     finishPronoun(ic);
     clear();
@@ -313,6 +344,7 @@ public class Keyboard extends InputMethodService {
     CharSequence prev = ic.getTextBeforeCursor(1, 0);
     boolean space = prev != null && prev.length() > 0 && Character.isLetterOrDigit(prev.charAt(0));
     if (!ic.commitText((space ? " " : "") + swiped, 1)) clear();
+    else autoSpace = true;
     lower();
     refresh();
   }
@@ -412,7 +444,9 @@ public class Keyboard extends InputMethodService {
       }
       lower();
     } else {
-      String old = typed, previousSwipe = swiped;
+      String old = typed;
+      boolean generated = autoSpace;
+      long previous = spaceTime;
       clear();
       boolean done = false;
       if (assist
@@ -432,11 +466,27 @@ public class Keyboard extends InputMethodService {
         if (eligible && !target.equals(old) && Editor.replace(ic, old, target + text)) {
           original = old;
           replacement = target + text;
+          if (text.equals(" ")) spaceTime = android.os.SystemClock.uptimeMillis();
           done = true;
         }
       }
-      if (!done && !previousSwipe.isEmpty() && ".,!?".contains(text))
-        done = Editor.replace(ic, previousSwipe, previousSwipe.trim() + text);
+      if (assist && !done && (generated || previous != 0)) {
+        if (".,!?;:')]}".contains(text)) done = Editor.replace(ic, " ", text);
+        else if (text.equals(" ") && Editor.matches(ic, " ")) {
+          if (previous != 0
+              && prefs.getBoolean("period", false)
+              && android.os.SystemClock.uptimeMillis() - previous <= 420) {
+            CharSequence left = ic.getTextBeforeCursor(2, 0);
+            if (left != null && left.length() == 2 && Character.isLetterOrDigit(left.charAt(0)))
+              done = Editor.replace(ic, " ", ". ");
+          }
+          if (!done) {
+            autoSpace = generated;
+            spaceTime = previous;
+            done = true;
+          }
+        }
+      }
       if (!done) {
         boolean keep =
             wordsEnabled()
@@ -445,7 +495,11 @@ public class Keyboard extends InputMethodService {
                 && !engine.ranks.containsKey(old.toLowerCase(Locale.US))
                 && standalone(ic, old)
                 && Editor.matches(ic, old);
-        if (ic.commitText(text, 1) && keep) remember(old);
+        if (ic.commitText(text, 1)) {
+          if (keep) remember(old);
+          if (assist && text.equals(" ") && !old.isEmpty())
+            spaceTime = android.os.SystemClock.uptimeMillis();
+        }
       }
       if (assist && text.equals(" ") && !caps.locked && getCurrentInputEditorInfo() != null) {
         caps.reset(ic.getCursorCapsMode(getCurrentInputEditorInfo().inputType) != 0);
@@ -458,6 +512,10 @@ public class Keyboard extends InputMethodService {
   public void onUpdateSelection(int a, int b, int start, int end, int cs, int ce) {
     super.onUpdateSelection(a, b, start, end, cs, ce);
     if (!assist || board == null) return;
+    if ((autoSpace || spaceTime != 0) && (start != end || (a == b && a > start))) {
+      autoSpace = false;
+      spaceTime = 0;
+    }
     if (pendingDelete && start == end) {
       pendingDelete = false;
       InputConnection current = getCurrentInputConnection();

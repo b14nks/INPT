@@ -39,4 +39,21 @@
     <string name="words_cleared">Personal dictionary cleared</string>
     <string name="words_error">Personal dictionary paused. Secure storage unavailable.</string>
     <string name="words_clear_failed">Could not clear personal dictionary</string>
+    <string name="manage">Personal dictionary</string>
+    <string name="invalid_word">Use 2–22 letters from A to Z</string>
+    <string name="duplicate_word">Already saved. Edit the existing entry.</string>
+    <string name="dictionary_full">Dictionary full. Forget a word to make room.</string>
+    <string name="adaptive">Adaptive taps</string>
+    <string name="double_space">Double-space for period</string>
+    <string name="add_word">Add word</string>
+    <string name="search_words">Find a word</string>
+    <string name="edit_word">Edit</string>
+    <string name="forget">Forget</string>
+    <string name="forget_confirm">Forget %1$s?</string>
+    <string name="save_word">Save</string>
+    <string name="word_count">%1$d of %2$d words</string>
+    <string name="paused_words">Turn on Learn new words to use these entries.</string>
+    <string name="empty_words">No words saved yet</string>
+    <string name="empty_search">No matching words</string>
+    <string name="gestures">Slide on Space to move the cursor. Swipe left on Backspace to delete one word. Adaptive taps remembers only your average horizontal offset. Turn it off to reset.</string>
 </resources>

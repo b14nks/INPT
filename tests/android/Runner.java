@@ -148,6 +148,140 @@ public class Runner extends Instrumentation {
     if (find("Zevora") != null) throw new AssertionError("Learned pasted text");
   }
 
+  void testNewEditing() {
+    reset(TYPE_CLASS_TEXT);
+    type("see");
+    click("Space");
+    type("yuo");
+    click("Space");
+    expect("Context correction", "see you ");
+    click("soon");
+    expect("Next phrase", "see you soon ");
+    click(".");
+    expect("Punctuation", "see you soon.");
+    reset(TYPE_CLASS_TEXT);
+    type("abcd");
+    sendPath(new int[][] {{370, 1390}, {341, 1390}, {311, 1390}}, false);
+    click("x");
+    expect("Cursor left", "abxcd");
+    sendPath(new int[][] {{370, 1390}, {400, 1390}, {430, 1390}}, false);
+    click("y");
+    expect("Cursor right", "abxcdy");
+    reset(TYPE_CLASS_TEXT);
+    type("hi");
+    click("Space");
+    type("cat");
+    int[][] path = {{660, 1280}, {614, 1280}, {548, 1280}};
+    sendPath(path, true);
+    expect("Cancel delete word", "hi cat");
+    sendPath(path, false);
+    expect("Delete one word", "hi ");
+    reset(TYPE_CLASS_TEXT);
+    type("hey");
+    click("Space");
+    click("Space");
+    expect("Collapse extra space", "hey ");
+    click("Typing settings");
+    click("Double-space for period");
+    click("Adaptive taps");
+    click("Done");
+    try {
+      reset(TYPE_CLASS_TEXT);
+      type("hey");
+      click("Space");
+      click("Space");
+      expect("Period shortcut", "hey. ");
+      reset(TYPE_CLASS_TEXT);
+      for (int i = 0; i < 24; i++) sendPath(new int[][] {{374, 1160}, {374, 1160}}, false);
+      reset(TYPE_CLASS_TEXT);
+      sendPath(new int[][] {{398, 1160}, {398, 1160}}, false);
+      expect("Adaptive taps", "g");
+      reset(TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_PASSWORD);
+      sendPath(new int[][] {{398, 1160}, {398, 1160}}, false);
+      expect("Private taps", "h");
+    } finally {
+      reset(TYPE_CLASS_TEXT);
+      click("Typing settings");
+      click("Double-space for period");
+      click("Adaptive taps");
+      click("Done");
+    }
+    reset(TYPE_CLASS_TEXT);
+    sendPath(new int[][] {{398, 1160}, {398, 1160}}, false);
+    expect("Default taps", "h");
+  }
+
+  AccessibilityNodeInfo lookup(AccessibilityNodeInfo n, String name) {
+    if (n == null) return null;
+    if (name == null ? n.isEditable() : name.equalsIgnoreCase("" + n.getText())) return n;
+    for (int i = 0; i < n.getChildCount(); i++) {
+      AccessibilityNodeInfo result = lookup(n.getChild(i), name);
+      if (result != null) return result;
+    }
+    return null;
+  }
+
+  AccessibilityNodeInfo appNode(String name) {
+    for (int i = 0; i < 20; i++) {
+      AccessibilityNodeInfo node = lookup(ui.getRootInActiveWindow(), name);
+      if (node != null) return node;
+      SystemClock.sleep(120);
+    }
+    throw new AssertionError("App node missing " + name);
+  }
+
+  void press(String name) {
+    if (!appNode(name).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+      throw new AssertionError(name);
+    SystemClock.sleep(500);
+  }
+
+  void enter(String word) {
+    Bundle args = new Bundle();
+    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, word);
+    if (!appNode(null).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+      throw new AssertionError("Entry failed");
+    SystemClock.sleep(300);
+  }
+
+  void manager() {
+    reset(TYPE_CLASS_TEXT);
+    click("Typing settings");
+    click("Personal dictionary");
+    SystemClock.sleep(900);
+  }
+
+  void testManager() {
+    manager();
+    press("Add word");
+    enter("Glypha");
+    press("Save");
+    appNode("Glypha");
+    enter("xyzxyz");
+    appNode("No matching words");
+    enter("gly");
+    press("Edit");
+    enter("GLypha");
+    press("Save");
+    press("Done");
+    SystemClock.sleep(700);
+    reset(TYPE_CLASS_TEXT);
+    type("glypha");
+    click("Space");
+    expect("Saved casing", "GLypha ");
+    manager();
+    enter("gly");
+    press("Forget");
+    press("Forget");
+    appNode("No words saved yet");
+    press("Done");
+    SystemClock.sleep(700);
+    reset(TYPE_CLASS_TEXT);
+    type("glypha");
+    click("Space");
+    expect("Forgot spelling", "glypha ");
+  }
+
   private void testWords() {
     reset(TYPE_CLASS_TEXT);
     click("Typing settings");
@@ -155,6 +289,7 @@ public class Runner extends Instrumentation {
       throw new AssertionError("Use a fresh dictionary");
     click("Learn new words");
     click("Done");
+    testManager();
     testPaste();
     runOnMainSync(
         () ->
@@ -393,6 +528,7 @@ public class Runner extends Instrumentation {
       SystemClock.sleep(800);
       reset(TYPE_CLASS_TEXT);
       SystemClock.sleep(1800);
+      testNewEditing();
       testWords();
       reset(TYPE_CLASS_TEXT);
       click("t");
